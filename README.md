@@ -1,5 +1,16 @@
 This repository provides the DMSc_BI package. The recommended way to create a reproducible environment is with conda using the provided `environment.yml`.
 
+
+## Install Miniconda
+
+If you do not have **Conda** installed, it is recommended to install **Miniconda** first.
+
+### Windows (WSL) / Linux
+
+1. Download the latest Miniconda installer:
+   ```bash
+   wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+
 ## Create the conda environment
 
 1. Create the environment from the environment.yml file:
