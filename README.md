@@ -36,3 +36,4 @@ conda update -n base -c defaults conda
 
 Dr. Worawat Dangsagul, 
 National Institue of Health, Department of Medical Sciences, Mnistry of Public Health, Thailand
+e-mail: worawat.d@dmsc.mail.go.th
