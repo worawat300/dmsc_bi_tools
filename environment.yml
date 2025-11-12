@@ -1,0 +1,17 @@
+name: dmsc_bi
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - python=3.10
+  - minimap2
+  - samtools
+  - ivar
+  - fastqc
+  - fastp
+  - porechop
+  - nanoplot
+  - nanostat
+  - tk
+  - pip
+
