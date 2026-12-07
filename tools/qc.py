@@ -106,7 +106,7 @@ class QCApp(ToolApp):
         mode, platform, t = p["mode"], p["platform"], str(p["threads"])
 
         if mode == "qc" and platform == "illumina":
-            return run_command(task, ["fastqc", "-o", result, src], log_fh=log, merge_output=True)
+            return run_command(task, ["fastqc", "--outdir", result, "--threads", t, src], log_fh=log, merge_output=True)
 
         if mode == "qc":  # nanopore
             sample = os.path.join(result, base)
