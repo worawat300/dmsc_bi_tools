@@ -1,0 +1,111 @@
+# DMSc Tools one-file installers (macOS .pkg, Linux/WSL .sh): build, install on the runner and test them.
+# Push a tag like v1.2 to publish the installers as a GitHub Release.
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths:
+      - installer/**
+      - main_launcher.py
+      - tools/**
+      - ci/**
+      - .github/workflows/installers.yml
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  label: linux-x64 }
+          - { os: macos-latest,   label: macos-arm64 }
+          - { os: macos-15-intel, label: macos-intel }
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 set_version.py "${GITHUB_REF_NAME#v}"
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: build
+          create-args: python=3.11 constructor
+      - name: Build installer
+        run: python installer/build.py dist
+      - name: Display for window tests (Linux runner only)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      - name: Install it like a user would
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            bash dist/DMScTools-*.sh -b -p "$HOME/DMScTools"
+          else
+            installer -pkg dist/DMScTools-*.pkg -target CurrentUserHomeDirectory
+          fi
+          PY=$(find "$HOME" -maxdepth 4 -ipath "*/dmsctools/bin/python" 2>/dev/null | head -1)
+          if [ -z "$PY" ]; then echo "Installed python not found"; ls -la "$HOME"; exit 1; fi
+          echo "PREFIX=$(dirname "$(dirname "$PY")")" >> "$GITHUB_ENV"
+          echo "Installed into $(dirname "$(dirname "$PY")")"
+      - name: Check installed files and tools
+        run: |
+          test -x "$PREFIX/bin/dmsc-tools"
+          test -f "$PREFIX/share/dmsc_bi_tools/main_launcher.py"
+          ls "$PREFIX/share/dmsc_bi_tools/tools" "$PREFIX/share/dmsc_bi_tools/icons"
+          ls "$PREFIX/fonts" | grep -iE "inter|jetbrains" || echo "WARNING: design fonts not bundled"
+          "$PREFIX/bin/python" -I -c "import tkinter, customtkinter; print('Tk', tkinter.TkVersion, 'CustomTkinter', customtkinter.__version__)"
+          for t in fastqc NanoStat NanoPlot fastp porechop minimap2 samtools ivar; do
+            test -x "$PREFIX/bin/$t" && echo "found $t"
+          done
+          "$PREFIX/bin/minimap2" --version
+          "$PREFIX/bin/samtools" --version | head -1
+          if [ "$RUNNER_OS" = "Linux" ]; then cat "$HOME/.local/share/applications/dmsc-tools.desktop"
+          else ls -la "$HOME/Applications/DMSc Tools.app/Contents/MacOS/" "$HOME/Applications/DMSc Tools.app/Contents/Resources/"; fi
+      - name: Open every window (real CustomTkinter)
+        run: |
+          RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a -s '-screen 0 1600x1000x24'"
+          eval $RUN '"$PREFIX/bin/python" ci/gui_smoke.py --app "$PREFIX/share/dmsc_bi_tools"'
+      - name: Start the installed app
+        run: |
+          RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a"
+          eval $RUN '"$PREFIX/bin/python" ci/launch_check.py "$PREFIX/bin/dmsc-tools"'
+      - name: Full pipeline test (QC, trimming, mapping, consensus) with the installed tools
+        run: |
+          export PATH="$PREFIX/bin:$PATH"
+          python ci/pipeline_test.py --app "$PREFIX/share/dmsc_bi_tools" --out "$RUNNER_TEMP/pipeline"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.label }}
+          path: dist/DMScTools-*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release notes from CHANGELOG
+        run: bash ci/release_notes.sh "$GITHUB_REF_NAME" > notes.md
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          # the release may already exist (made by the Windows workflow): then just add the files
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" \
+              --title "DMSc Bioinformatics Tools $GITHUB_REF_NAME" --notes-file notes.md || true
+          gh release upload "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" --clobber

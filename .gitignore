@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# build output (GitHub Actions makes these)
+dist/
+build/
+conda-out/
+installer/windows/engine/
+pipeline-test/
+*.zip
+
+# sequencing data: never commit
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.sam
+*.bam
+*.bai
+*.vcf
+test_data/

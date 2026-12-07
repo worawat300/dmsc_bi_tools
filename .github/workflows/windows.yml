@@ -1,0 +1,131 @@
+# Windows installer for DMSc Tools. The program and its tools run in their own WSL distribution ("DMScTools")
+# that the installer imports from dmsc-engine.tar.gz; WSLg shows the window. Push a tag like v1.2 to attach it to the Release.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach the installer to this existing release (e.g. v1.2); leave empty to only build"
+        required: false
+        default: ""
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths:
+      - installer/windows/**
+      - installer/icons/**
+      - main_launcher.py
+      - tools/**
+      - .github/workflows/windows.yml
+
+jobs:
+  engine:
+    name: Build WSL engine (Linux rootfs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 set_version.py "${GITHUB_REF_NAME#v}"
+      - run: bash installer/windows/build_engine.sh dist/dmsc-engine.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmsc-engine
+          path: dist/dmsc-engine.tar.gz
+          compression-level: 0
+
+  installer:
+    name: Build and test Windows installer
+    needs: engine
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python set_version.py "$($env:GITHUB_REF_NAME.TrimStart('v'))"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmsc-engine
+          path: installer/windows/engine
+      - name: Build installer (Inno Setup)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $ver = (Select-String -Path tools/dmsc_common.py -Pattern '^VERSION = "v(.+)"').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$ver" installer/windows/dmsc_tools.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist/*.exe | ForEach-Object { "{0}  {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
+      - name: Install silently like a user (no admin)
+        run: |
+          $setup = (Get-ChildItem dist/DMScTools-*-Setup.exe).FullName
+          Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup.log" -Wait
+          $app = Join-Path $env:LOCALAPPDATA "Programs\DMScTools"
+          foreach ($f in "DMSc_Tools.vbs", "repair.ps1", "dmsc.ico", "engine\dmsc-engine.tar.gz") {
+            if (-not (Test-Path (Join-Path $app $f))) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 40; throw "$f not installed" }
+            "found $f"
+          }
+          $sm = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
+          Get-ChildItem $sm -Filter "DMSc Tools*.lnk" | Select-Object Name
+          if (-not (Test-Path (Join-Path $sm "DMSc Tools.lnk"))) { throw "Start menu shortcut missing" }
+          Select-String -Path "$env:RUNNER_TEMP\setup.log" -Pattern "wsl|WSL|engine" | Select-Object -Last 10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows-x64
+          path: dist/DMScTools-*-Setup.exe
+          compression-level: 0
+
+  wsl-pipeline:
+    name: Full pipeline inside the WSL engine (WSL1 on runner)
+    needs: engine
+    runs-on: windows-2022
+    continue-on-error: true
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Vampire/setup-wsl@v3
+        with:
+          distribution: Ubuntu-22.04
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmsc-engine
+          path: engine
+      - name: Import the engine like the installer does
+        run: |
+          wsl --set-default-version 1
+          New-Item -ItemType Directory -Force C:\wsl\DMScTools | Out-Null
+          wsl --import DMScTools C:\wsl\DMScTools engine\dmsc-engine.tar.gz --version 1
+          wsl -l -v
+      - name: Pipeline test inside the engine
+        run: |
+          wsl -d DMScTools --cd "$PWD" -e /opt/dmsc/bin/python -c "import customtkinter; print('CustomTkinter', customtkinter.__version__)"
+          wsl -d DMScTools --cd "$PWD" -e bash -c 'export PATH=/opt/dmsc/bin:$PATH; python ci/pipeline_test.py --app /opt/dmsc/share/dmsc_bi_tools --out /root/pipeline'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  release:
+    name: Attach to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-windows-x64
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          bash ci/release_notes.sh "$TAG" > notes.md
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+              --title "DMSc Bioinformatics Tools $TAG" --notes-file notes.md || true
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber

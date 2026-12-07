@@ -1,0 +1,53 @@
+# conda recipe สำหรับ DMSc Bioinformatics Tools
+# build:  conda build recipe -c conda-forge -c bioconda --override-channels
+{% set name = "dmsc_bi_tools" %}
+{% set version = "1.1" %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+  # โฟลเดอร์ DMSc_Tools (ที่มี main_launcher.py และ tools/)
+  path: ../..
+
+build:
+  number: 0
+  noarch: generic
+
+requirements:
+  run:
+    - python >=3.10
+    # Tk 8.6.13 ขึ้นไป: รุ่นเก่ามีบั๊กคลิกไม่ติดบน macOS 14 ขึ้นไป
+    # บน Linux แนะนำ Tk แบบ xft ให้ตัวอักษรคม ดู README
+    - tk >=8.6.13,<9
+    - customtkinter
+    - minimap2
+    - samtools
+    - ivar
+    - fastqc
+    - nanostat
+    - nanoplot
+    - fastp
+    - porechop
+
+test:
+  commands:
+    - test -f "$PREFIX/share/dmsc_bi_tools/main_launcher.py"
+    - test -f "$PREFIX/share/dmsc_bi_tools/tools/dmsc_common.py"
+    - python -m py_compile "$PREFIX/share/dmsc_bi_tools/main_launcher.py"
+    - for f in "$PREFIX"/share/dmsc_bi_tools/tools/*.py; do python -m py_compile "$f"; done
+    - python -c "import tkinter, customtkinter"
+    - command -v dmsc-tools dmsc-qc dmsc-map-nanopore dmsc-map-illumina-se dmsc-map-illumina-pe dmsc-align
+    - minimap2 --version
+    - samtools --version
+    - command -v ivar fastqc NanoStat NanoPlot fastp porechop
+
+about:
+  summary: Desktop GUI for NGS quality control, read mapping and consensus building
+  description: |
+    DMSc Bioinformatics Tools provides point-and-click windows for FastQC, NanoStat,
+    NanoPlot, fastp, Porechop, minimap2, samtools and iVar. Run `dmsc-tools` to open
+    the launcher. Developed by Dr. Worawat Dangsagul, Department of Medical Sciences.
+  # TODO: เลือก license ก่อนอัปโหลด เช่น MIT, GPL-3.0-or-later หรือ LicenseRef-Proprietary
+  license: LicenseRef-Proprietary

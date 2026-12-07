@@ -1,17 +1,36 @@
+# conda environment สำหรับ DMSc Bioinformatics Tools (DMSc_BI)
+#
+#     conda env create -f environment.yml
+#     conda activate dmsc_bi
+#     python main_launcher.py
+#
+# อัปเดต environment ที่มีอยู่:   conda env update -n dmsc_bi -f environment.yml --prune
+# macOS: ลบบรรทัด tk ที่มี xft ออก แล้วใช้  - tk>=8.6.13,<9  แทน (macOS ไม่มี Tk แบบ xft)
+#
+# ไม่อยากใช้ conda เอง? ดาวน์โหลดตัวติดตั้งสำเร็จรูปจากหน้า Releases
 name: dmsc_bi
 channels:
-  - bioconda
   - conda-forge
+  - bioconda
+  - nodefaults
 dependencies:
+  # ---------- Python และหน้าจอโปรแกรม ----------
   - python=3.10
-  - minimap2
-  - samtools
-  - ivar
+  # Tk แบบ xft: วาดตัวอักษรแบบลบรอยหยัก ถ้าไม่มี ตัวอักษรบน Linux/WSL จะแตก
+  - "tk[version='>=8.6.13,<9',build='xft*']"
+  - customtkinter
+  - fonts-conda-ecosystem
+
+  # ---------- Step 1: Quality control ----------
   - fastqc
+  - nanostat
+  - nanoplot
   - fastp
   - porechop
-  - nanoplot
-  - nanostat
-  - tk
-  - pip
 
+  # ---------- Step 2: Read mapping ----------
+  - minimap2
+
+  # ---------- Step 3: Alignment & consensus ----------
+  - samtools
+  - ivar

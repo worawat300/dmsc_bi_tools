@@ -1,0 +1,24 @@
+# Quick checks on every push and pull request (under a minute).
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - name: Python syntax
+        run: python -m py_compile main_launcher.py tools/*.py set_version.py installer/build.py ci/*.py
+      - name: Shell syntax
+        run: for f in installer/post_install.sh installer/windows/build_engine.sh conda_recipe/recipe/build.sh ci/*.sh; do bash -n "$f" && echo "ok  $f"; done
+      - name: Version numbers agree
+        run: |
+          v=$(grep -oP '^VERSION = "v\K[0-9.]+' tools/dmsc_common.py)
+          grep -q "set version = \"$v\"" conda_recipe/recipe/meta.yaml
+          echo "All files say version $v"

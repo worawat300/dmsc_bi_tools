@@ -1,88 +1,126 @@
-# DMSc_BI Package Installation Guide
+# DMSc Bioinformatics Tools (DMSc_BI)
 
-This guide details the steps to set up a reproducible environment and install the DMSc_BI package using Conda.
+Point-and-click desktop tools for viral and bacterial NGS data from Illumina and Oxford Nanopore sequencers:
 
-## 1. Install Miniconda
+| Step | Tool | Uses |
+|---|---|---|
+| 1. Quality control | NGS QC & Trimming | FastQC, NanoStat, NanoPlot, fastp, Porechop |
+| 2. Read mapping | Nanopore, Illumina single-end, Illumina paired-end | minimap2 |
+| 3. Consensus | Alignment & Consensus (SAM → sorted BAM → consensus FASTA) | samtools, iVar |
 
-If you do not have **Conda** installed, it is highly recommended to install the lightweight distribution, **Miniconda**, first.
-
-### 💻 macOS and 🐧 Windows (WSL) / Linux Installation (Command Line)
-
-1.  **Determine your architecture and download the installer:**
-    * **Linux / Windows (WSL) (x86_64):**
-      ```bash
-      wget [https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh](https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh)
-      ```
-    * **macOS (Intel x86_64):**
-      ```bash
-      curl -O [https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh](https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh)
-      ```
-    * **macOS (Apple Silicon/M1/M2/M3 arm64):**
-      ```bash
-      curl -O [https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-arm64.sh](https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-arm64.sh)
-      ```
-
-2.  **Run the installer script:**
-    * **Note:** Replace `<INSTALLER_FILE>` with the specific file name downloaded above (e.g., `Miniconda3-latest-MacOSX-arm64.sh`).
-    ```bash
-    bash <INSTALLER_FILE>
-    ```
-    * Follow the prompts: Review the license agreement, type `yes` to accept the terms, and press `ENTER` to confirm the installation location (or specify a new one).
-    * When asked if you wish to run `conda init`, type `yes` to automatically initialize Conda in your shell.
-
-3.  **Activate Changes:**
-    * Close and re-open your terminal window (or run `source ~/.bashrc` or `source ~/.zshrc`) for the changes to take effect. The prompt should now show `(base)`.
+[![Check](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/check.yml/badge.svg)](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/check.yml)
+[![Installers](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/installers.yml/badge.svg)](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/installers.yml)
+[![Windows installer](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/windows.yml/badge.svg)](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/windows.yml)
 
 ---
 
-## 2. Create and Activate the Conda Environment
+## 1. Install (recommended): one-file installers
 
-The recommended way to create a reproducible environment is with conda using the provided `environment.yml`.
+Download the installer for your computer from the
+**[Releases page](https://github.com/worawat300/dmsc_bi_tools/releases/latest)**.
+Each installer contains Python and every tool listed above: no conda, no internet connection and
+no administrator password are needed during installation.
 
-1.  **Download the `environment.yml` file:**
-    * The `environment.yml` file can be viewed at:
-      `https://github.com/worawat300/dmsc_bi_tools/blob/main/environment.yml`
-    * You can download the file directly from the GitHub repository using the following command:
-      ```bash
-      wget [https://raw.githubusercontent.com/worawat300/dmsc_bi_tools/main/environment.yml](https://raw.githubusercontent.com/worawat300/dmsc_bi_tools/main/environment.yml)
-      ```
-    * *Note:* The `wget` command uses the "raw" GitHub link to ensure the file's content is downloaded correctly for Conda's use. (If you are on macOS and don't have `wget`, you can substitute `curl -O` for `wget`).
+| Computer | File | How |
+|---|---|---|
+| **Windows 10 (21H2+) / 11** | `DMScTools-<version>-Windows-x64-Setup.exe` | Double-click. Needs WSL turned on (see below). |
+| **macOS, Apple Silicon (M1–M4)** | `DMScTools-<version>-MacOSX-arm64.pkg` | Double-click, choose *Install for me only*. |
+| **macOS, Intel** | `DMScTools-<version>-MacOSX-x86_64.pkg` | Double-click, choose *Install for me only*. |
+| **Linux / WSL** | `DMScTools-<version>-Linux-x86_64.sh` | `bash DMScTools-<version>-Linux-x86_64.sh` |
 
-2.  **Create the environment from the file:**
-    ```bash
-    conda env create -f environment.yml
-    ```
+Then open **DMSc Tools** from the Start menu (Windows), Applications in your home folder or Launchpad (macOS),
+or your applications menu (Linux). From a terminal: `~/DMScTools/bin/dmsc-tools` (Linux).
 
-3.  **Activate the environment:**
-    ```bash
-    conda activate dmsc_bi
-    ```
-    * Your command line prompt should change to include `(dmsc_bi)`, confirming the environment is active.
+**Windows:** the tools run in a small Linux system (WSL) that the installer sets up by itself.
+If WSL is not turned on yet, run this once in an *administrator* PowerShell and restart:
 
----
+```powershell
+wsl --install --no-distribution
+```
 
-## 3. Install the Package
+Then run the installer again, or *DMSc Tools - Repair* from the Start menu.
 
-Once the environment is active, install the package from the specified Conda channel.
-
-* **Install from a conda channel:**
-    ```bash
-    conda install -c worawat300 dmsc_bi_tools
-    ```
+**macOS:** the installers are not signed by Apple yet. If macOS blocks the first start, open
+*System Settings › Privacy & Security* and click *Open Anyway*.
 
 ---
 
-## 💡 Troubleshooting
+## 2. Install with conda (for users who already use conda)
 
-* If Conda environment creation fails, try updating Conda and rerunning the creation command:
-    ```bash
-    conda update -n base -c defaults conda
-    ```
+### 2.1 Install Miniconda (skip if you have conda)
+
+* **Linux / Windows (WSL), x86_64**
+  ```bash
+  wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+  ```
+* **macOS, Intel**
+  ```bash
+  curl -O https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh
+  ```
+* **macOS, Apple Silicon**
+  ```bash
+  curl -O https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-arm64.sh
+  ```
+
+Run it with `bash <installer file>`, accept the license, answer `yes` to `conda init`,
+then close and reopen the terminal.
+
+### 2.2 Create the environment and install the package
+
+```bash
+wget https://raw.githubusercontent.com/worawat300/dmsc_bi_tools/main/environment.yml
+conda env create -f environment.yml
+conda activate dmsc_bi
+conda install -c worawat300 dmsc_bi_tools
+dmsc-tools
+```
+
+(On macOS use `curl -O` instead of `wget`, and in `environment.yml` replace the `tk ... xft` line with `- tk>=8.6.13,<9`.)
+
+### 2.3 Run from source (developers)
+
+```bash
+git clone https://github.com/worawat300/dmsc_bi_tools.git
+cd dmsc_bi_tools
+conda env create -f environment.yml
+conda activate dmsc_bi
+python main_launcher.py
+```
+
+Options: `DMSC_THEME=dark` or `light` forces a colour mode; `DMSC_SCALE=1.25` enlarges every window.
 
 ---
 
-## 👥 Contributing
+## Troubleshooting
+
+* **Letters look jagged on Linux/WSL:** install the anti-aliased Tk build:
+  `conda install -c conda-forge "tk=*=xft_*"`
+* **Windows: the program does not open:** run *DMSc Tools - Repair* from the Start menu;
+  details are in `wsl -d DMScTools cat /root/dmsc-tools.log`.
+* **macOS: the program does not open:** see `~/Library/Logs/dmsc-tools.log`.
+* **conda environment creation fails:** update conda (`conda update -n base -c conda-forge conda`) and try again.
+
+---
+
+## Repository layout
+
+```
+main_launcher.py, tools/      the program
+environment.yml               conda environment (dmsc_bi)
+installer/                    one-file installers (constructor): macOS .pkg, Linux .sh
+installer/windows/            Windows installer: WSL engine + Inno Setup
+conda_recipe/                 conda package dmsc_bi_tools (anaconda.org channel worawat300)
+ci/                           tests run by GitHub Actions on every build
+.github/workflows/            builds and publishes the installers when a version tag is pushed
+```
+
+How to publish a new version: see [RELEASING.md](RELEASING.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+Bundled software and licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+## Contributing
 
 * **Dr. Worawat Dangsagul**
-* National Institue of Health, Department of Medical Sciences, Mnistry of Public Health, Thailand
+* National Institute of Health, Department of Medical Sciences, Ministry of Public Health, Thailand
 * e-mail: worawat.d@dmsc.mail.go.th

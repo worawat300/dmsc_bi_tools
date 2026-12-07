@@ -1,0 +1,37 @@
+# Template: installer/build.py fills in the version and the extra files, then runs constructor.
+# ตัวติดตั้งแบบรวมทุกอย่างในไฟล์เดียว: Python, หน้าจอโปรแกรม และเครื่องมือ bioinformatics ทั้งหมด
+name: DMScTools
+version: "@VERSION@"
+company: Department of Medical Sciences (DMSc), Thailand
+
+channels:
+  - conda-forge
+  - bioconda
+
+specs:
+  - python 3.10.*
+  - tk 8.6.* xft_*              # [linux]
+  - tk >=8.6.13,<9              # [osx]
+  - customtkinter
+  - fonts-conda-ecosystem       # [linux]
+  - fastqc
+  - nanostat
+  - nanoplot
+  - fastp
+  - porechop
+  - minimap2
+  - samtools
+  - ivar
+
+installer_type: pkg             # [osx]
+initialize_conda: false
+register_envs: false
+license_file: NOTICE.txt
+
+extra_files:
+@EXTRA_FILES@
+
+post_install: post_install.sh
+
+welcome_text: "This installs DMSc Bioinformatics Tools: NGS quality control (FastQC, NanoStat, NanoPlot, fastp, Porechop), read mapping (minimap2) and consensus building (samtools, iVar). Choose 'Install for me only' — no administrator password is needed."  # [osx]
+conclusion_text: "DMSc Tools is installed. Open DMSc Tools from Applications in your home folder, or from Launchpad."  # [osx]
