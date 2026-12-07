@@ -20,7 +20,7 @@ GitHub Actions จะทำงาน 3 ชุดพร้อมกัน (ปร
 
 | Workflow | ทำอะไร | ไฟล์ที่ได้ในหน้า Release |
 |---|---|---|
-| **Installers** | build ตัวติดตั้งแบบรวมทุกอย่างด้วย constructor, ติดตั้งจริงบนเครื่องทดสอบ, เปิดทุกหน้าต่าง, รัน pipeline ทดสอบ | `.pkg` (macOS arm64 และ Intel), `.sh` (Linux/WSL) |
+| **Installers** | build ตัวติดตั้งแบบรวมทุกอย่างด้วย constructor, ติดตั้งจริงบนเครื่องทดสอบ, เปิดทุกหน้าต่าง, รัน pipeline ทดสอบ | `.pkg` (macOS ใช้ได้ทั้ง Intel และ Apple Silicon), `.sh` (Linux/WSL) |
 | **Windows installer** | build ระบบ Linux ขนาดเล็ก (WSL engine) ที่มีโปรแกรมครบ แล้วห่อด้วย Inno Setup, ติดตั้งแบบเงียบเพื่อทดสอบ | `-Windows-x64-Setup.exe` |
 | **conda package** | build และทดสอบแพ็กเกจ `dmsc_bi_tools` อัปโหลดขึ้น anaconda.org ถ้าตั้ง `ANACONDA_TOKEN` ไว้ | (ไม่อยู่ในหน้า Release) |
 
@@ -50,5 +50,5 @@ Settings > Secrets and variables > Actions > New repository secret
 
 - repository นี้เป็น Public: GitHub Actions ใช้ได้ไม่จำกัด ทุกคนเห็นโค้ดและดาวน์โหลดตัวติดตั้งได้
 - `.gitignore` กันไฟล์ FASTQ / SAM / BAM ไว้แล้ว ก่อน commit ให้ตรวจ `git status` ว่าไม่มีข้อมูลตัวอย่างปน
-- Mac ชิป Apple Silicon: ถ้าบางเครื่องมือไม่มีเวอร์ชัน arm64 บน bioconda ตัวติดตั้ง arm64 จะถูก build เป็นแบบ Intel แทน
-  (ทำงานผ่าน Rosetta 2) ดูได้ใน log ของ job macos-arm64
+- Mac: Porechop ไม่มีเวอร์ชัน Apple Silicon บน bioconda จึงมีตัวติดตั้ง .pkg แบบ Intel ตัวเดียว
+  ใช้ได้ทุก Mac (ชิป M ทำงานผ่าน Rosetta 2) และทดสอบติดตั้งบนเครื่อง Apple Silicon ทุกครั้ง

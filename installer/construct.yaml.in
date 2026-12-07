@@ -11,6 +11,7 @@ channels:
 specs:
   - python 3.10.*
   - tk 8.6.* xft_*              # [linux]
+  - xorg-libxft                 # [linux]
   - tk >=8.6.13,<9              # [osx]
   - customtkinter
   - fonts-conda-ecosystem       # [linux]

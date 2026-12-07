@@ -24,8 +24,7 @@ no administrator password are needed during installation.
 | Computer | File | How |
 |---|---|---|
 | **Windows 10 (21H2+) / 11** | `DMScTools-<version>-Windows-x64-Setup.exe` | Double-click. Needs WSL turned on (see below). |
-| **macOS, Apple Silicon (M1–M4)** | `DMScTools-<version>-MacOSX-arm64.pkg` | Double-click, choose *Install for me only*. |
-| **macOS, Intel** | `DMScTools-<version>-MacOSX-x86_64.pkg` | Double-click, choose *Install for me only*. |
+| **macOS (Intel and Apple Silicon)** | `DMScTools-<version>-MacOSX-x86_64.pkg` | Double-click, choose *Install for me only*. On M1–M4 Macs it runs through Rosetta 2, which macOS offers to install. |
 | **Linux / WSL** | `DMScTools-<version>-Linux-x86_64.sh` | `bash DMScTools-<version>-Linux-x86_64.sh` |
 
 Then open **DMSc Tools** from the Start menu (Windows), Applications in your home folder or Launchpad (macOS),

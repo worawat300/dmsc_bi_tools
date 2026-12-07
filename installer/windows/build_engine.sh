@@ -14,7 +14,7 @@ docker run --name "$NAME" -v "$ROOT:/src:ro" ubuntu:24.04 bash -euo pipefail -c 
   apt-get install -y -qq --no-install-recommends ca-certificates curl bzip2 unzip >/dev/null
   curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /usr/local bin/micromamba
   micromamba create -y -q -p /opt/dmsc -c conda-forge -c bioconda \
-      "python=3.10" "tk=8.6.*=xft_*" customtkinter fonts-conda-ecosystem \
+      "python=3.10" "tk=8.6.*=xft_*" xorg-libxft customtkinter fonts-conda-ecosystem \
       fastqc nanostat nanoplot fastp porechop minimap2 samtools ivar
   micromamba clean -y -a -q
 

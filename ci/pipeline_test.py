@@ -38,8 +38,11 @@ class FakeTask:
     def __init__(self, name):
         self.name, self.cancelled, self.current_proc = name, False, None
         self.ok, self.failed, self.fatal_msg = [], [], None
+        self.recent = []                                 # tool output since the last result
 
     def log(self, msg, level="info"):
+        if level in ("muted", "cmd", "info"):
+            self.recent = (self.recent + [msg])[-40:]
         if level in ("error", "warning", "success", "header"):
             print(f"    [{level}] {msg}", flush=True)
 
@@ -47,6 +50,11 @@ class FakeTask:
         print(f"  {text} ({i}/{n})", flush=True)
 
     def item_done(self, name, rc):
+        if rc != 0:
+            print("    --- output of the failed command ---", flush=True)
+            for line in self.recent:
+                print(f"    | {line}", flush=True)
+        self.recent = []
         (self.ok if rc == 0 else self.failed).append(name)
         self.log(f"{name}: {'completed' if rc == 0 else f'failed ({rc})'}", "success" if rc == 0 else "error")
 

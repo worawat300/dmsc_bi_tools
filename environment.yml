@@ -18,6 +18,7 @@ dependencies:
   - python=3.10
   # Tk แบบ xft: วาดตัวอักษรแบบลบรอยหยัก ถ้าไม่มี ตัวอักษรบน Linux/WSL จะแตก
   - "tk[version='>=8.6.13,<9',build='xft*']"
+  - xorg-libxft
   - customtkinter
   - fonts-conda-ecosystem
 

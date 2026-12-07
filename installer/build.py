@@ -7,13 +7,12 @@ Build the one-file installer for this platform:  python installer/build.py <outp
 Copies the program files and fonts next to construct.yaml, fills in the template and runs `constructor`.
 Needs: constructor (conda-forge). Internet is needed to download the fonts and conda packages.
 
-On Apple Silicon, if some tool has no arm64 build on bioconda, the installer is built
-for Intel (osx-64) instead; macOS runs it through Rosetta 2.
+macOS: build on an Intel Mac. Porechop has no Apple Silicon (osx-arm64) build on bioconda,
+so one Intel .pkg serves every Mac; Apple Silicon runs it through Rosetta 2.
 """
 import glob
 import io
 import os
-import platform
 import re
 import shutil
 import subprocess
@@ -99,11 +98,6 @@ def main():
         print(open(os.path.join(work, "construct.yaml"), encoding="utf-8").read(), flush=True)
 
         rc = run_constructor(work, out)
-        if rc != 0 and sys.platform == "darwin" and platform.machine() == "arm64":
-            print("\nNative arm64 build failed (a tool may have no arm64 build on bioconda).\n"
-                  "Building for Intel (osx-64) instead; it runs on Apple Silicon through Rosetta 2.\n",
-                  flush=True)
-            rc = run_constructor(work, out, "osx-64")
         if rc != 0:
             sys.exit(rc)
 

@@ -10,8 +10,7 @@ cat << 'TXT'
 | ระบบ | ไฟล์ | วิธีติดตั้ง |
 |---|---|---|
 | Windows 10 (21H2+) / 11 | `DMScTools-*-Windows-x64-Setup.exe` | ดับเบิลคลิก ต้องเปิด WSL ไว้ก่อน (ดู README) |
-| macOS Apple Silicon (M1–M4) | `DMScTools-*-MacOSX-arm64.pkg` | ดับเบิลคลิก เลือก Install for me only |
-| macOS Intel | `DMScTools-*-MacOSX-x86_64.pkg` | ดับเบิลคลิก เลือก Install for me only |
+| macOS (Intel และ Apple Silicon M1–M4) | `DMScTools-*-MacOSX-x86_64.pkg` | ดับเบิลคลิก เลือก Install for me only (Mac ชิป M ใช้ Rosetta 2 ระบบติดตั้งให้เอง) |
 | Linux / WSL | `DMScTools-*-Linux-x86_64.sh` | `bash DMScTools-*-Linux-x86_64.sh` |
 
 ตัวติดตั้งรวม Python และเครื่องมือทั้งหมด (FastQC, NanoStat, NanoPlot, fastp, Porechop, minimap2, samtools, iVar)

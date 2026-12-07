@@ -1,4 +1,5 @@
 # DMSc Tools one-file installers (macOS .pkg, Linux/WSL .sh): build, install on the runner and test them.
+# One Intel .pkg serves every Mac (Porechop has no Apple Silicon build); it is also tested on an Apple Silicon runner.
 # Push a tag like v1.2 to publish the installers as a GitHub Release.
 name: Installers
 
@@ -23,7 +24,6 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest,  label: linux-x64 }
-          - { os: macos-latest,   label: macos-arm64 }
           - { os: macos-15-intel, label: macos-intel }
     defaults:
       run:
@@ -42,53 +42,33 @@ jobs:
       - name: Display for window tests (Linux runner only)
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
-      - name: Install it like a user would
-        run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            bash dist/DMScTools-*.sh -b -p "$HOME/DMScTools"
-          else
-            installer -pkg dist/DMScTools-*.pkg -target CurrentUserHomeDirectory
-          fi
-          PY=$(find "$HOME" -maxdepth 4 -ipath "*/dmsctools/bin/python" 2>/dev/null | head -1)
-          if [ -z "$PY" ]; then echo "Installed python not found"; ls -la "$HOME"; exit 1; fi
-          echo "PREFIX=$(dirname "$(dirname "$PY")")" >> "$GITHUB_ENV"
-          echo "Installed into $(dirname "$(dirname "$PY")")"
-      - name: Check installed files and tools
-        run: |
-          test -x "$PREFIX/bin/dmsc-tools"
-          test -f "$PREFIX/share/dmsc_bi_tools/main_launcher.py"
-          ls "$PREFIX/share/dmsc_bi_tools/tools" "$PREFIX/share/dmsc_bi_tools/icons"
-          ls "$PREFIX/fonts" | grep -iE "inter|jetbrains" || echo "WARNING: design fonts not bundled"
-          "$PREFIX/bin/python" -I -c "import tkinter, customtkinter; print('Tk', tkinter.TkVersion, 'CustomTkinter', customtkinter.__version__)"
-          for t in fastqc NanoStat NanoPlot fastp porechop minimap2 samtools ivar; do
-            test -x "$PREFIX/bin/$t" && echo "found $t"
-          done
-          "$PREFIX/bin/minimap2" --version
-          "$PREFIX/bin/samtools" --version | head -1
-          if [ "$RUNNER_OS" = "Linux" ]; then cat "$HOME/.local/share/applications/dmsc-tools.desktop"
-          else ls -la "$HOME/Applications/DMSc Tools.app/Contents/MacOS/" "$HOME/Applications/DMSc Tools.app/Contents/Resources/"; fi
-      - name: Open every window (real CustomTkinter)
-        run: |
-          RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a -s '-screen 0 1600x1000x24'"
-          eval $RUN '"$PREFIX/bin/python" ci/gui_smoke.py --app "$PREFIX/share/dmsc_bi_tools"'
-      - name: Start the installed app
-        run: |
-          RUN=""; [ "$RUNNER_OS" = "Linux" ] && RUN="xvfb-run -a"
-          eval $RUN '"$PREFIX/bin/python" ci/launch_check.py "$PREFIX/bin/dmsc-tools"'
-      - name: Full pipeline test (QC, trimming, mapping, consensus) with the installed tools
-        run: |
-          export PATH="$PREFIX/bin:$PATH"
-          python ci/pipeline_test.py --app "$PREFIX/share/dmsc_bi_tools" --out "$RUNNER_TEMP/pipeline"
+      - name: Install and test like a user would
+        run: bash ci/install_and_test.sh dist
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.label }}
           path: dist/DMScTools-*
           if-no-files-found: error
 
+  apple-silicon:
+    name: macOS Intel installer on Apple Silicon (Rosetta 2)
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-macos-intel
+          path: dist
+      - name: Rosetta 2
+        run: /usr/sbin/softwareupdate --install-rosetta --agree-to-license || true
+      - name: Install and test like a user would
+        run: bash ci/install_and_test.sh dist
+
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, apple-silicon]
     runs-on: ubuntu-latest
     permissions:
       contents: write

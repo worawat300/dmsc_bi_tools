@@ -15,7 +15,7 @@
 - เพิ่ม NGS QC & Trimming เข้า Launcher (FastQC, NanoStat, NanoPlot, fastp, Porechop)
 - Aligner มี 3 โหมด: Alignment + consensus / Alignment only / Consensus only (จาก BAM)
 - เลือกจำนวน threads ได้ในทุกเครื่องมือ
-- ตัวติดตั้งแบบรวมทุกอย่างในไฟล์เดียว: Windows (.exe ผ่าน WSL), macOS (.pkg arm64/Intel), Linux/WSL (.sh)
+- ตัวติดตั้งแบบรวมทุกอย่างในไฟล์เดียว: Windows (.exe ผ่าน WSL), macOS (.pkg ใช้ได้ทั้ง Intel และ Apple Silicon), Linux/WSL (.sh)
 - GitHub Actions build และทดสอบตัวติดตั้งทุกครั้ง, push tag แล้วได้หน้า Release อัตโนมัติ
 - conda package `dmsc_bi_tools` (channel worawat300) build และอัปโหลดอัตโนมัติ
 
