@@ -1,0 +1,42 @@
+# Speed benchmark: current sequential processing vs several samples at once, with the tools from a released installer.
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: "Samples per platform (Illumina PE and Nanopore)"
+        default: "20"
+      workers:
+        description: "Parallel settings to compare (samples at once)"
+        default: "2,4"
+      release:
+        description: "Release whose Linux installer provides the tools"
+        default: "v1.1"
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the released Linux installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.release }}" -R "$GITHUB_REPOSITORY" -p "DMScTools-*-Linux-x86_64.sh" -D dl
+          bash dl/DMScTools-*.sh -b -p "$HOME/DMScTools"
+          nproc; free -g | head -2
+      - name: Run benchmark
+        run: |
+          export PATH="$HOME/DMScTools/bin:$PATH"
+          python ci/benchmark.py --app "$HOME/DMScTools/share/dmsc_bi_tools" \
+            --samples "${{ inputs.samples }}" --workers "${{ inputs.workers }}" --out "$RUNNER_TEMP/bench"
+          cat "$RUNNER_TEMP/bench/benchmark.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark
+          path: |
+            ${{ runner.temp }}/bench/benchmark.md
+            ${{ runner.temp }}/bench/benchmark.json
