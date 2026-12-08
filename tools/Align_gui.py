@@ -3,7 +3,8 @@ import os
 import subprocess
 import tkinter as tk
 from dmsc_common import (ToolApp, PathField, NumberField, Segmented, section, two_columns,
-                         threads_field, label, launch, run_command, stream_process, ctk)
+                         threads_field, workers_field, read_workers, label, launch, run_command,
+                         stream_process, for_each, threads_each, ctk)
 
 # โหมดการทำงาน: (ชื่อบนปุ่ม, ไฟล์ input ที่ต้องการ, คำอธิบาย)
 MODES = {
@@ -56,6 +57,7 @@ class AlignApp(ToolApp):
         c2, b2 = section(cols, "Settings")
         c2.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
         self.threads = threads_field(b2)
+        self.workers = workers_field(b2)
         label(b2, "Consensus (iVar)", font="tiny_b", color="muted").pack(fill="x", pady=(14, 4))
         self.q = NumberField(b2, "Minimum quality score", 0, 60, 1, 20)
         self.t = NumberField(b2, "Frequency threshold", 0.0, 1.0, 0.05, 0.0, fmt="%.2f")
@@ -103,7 +105,7 @@ class AlignApp(ToolApp):
         if q < 0 or m < 0 or not 0.0 <= t <= 1.0:
             raise ValueError("Quality and depth must be 0 or more; threshold must be between 0 and 1.")
         return {"mode": self.mode.get(), "in_dir": inp, "out_dir": out,
-                "threads": threads, "q": q, "t": t, "m": m}
+                "threads": threads, "workers": read_workers(self.workers), "q": q, "t": t, "m": m}
 
     # =========================================================
     def job(self, task, p):
@@ -117,7 +119,7 @@ class AlignApp(ToolApp):
         task.log(f"Mode:    {MODES[mode][0]}")
         task.log(f"Input:   {p['in_dir']}  ({len(inputs)} {ext} files)")
         task.log(f"Output:  {out}")
-        task.log(f"Threads: {p['threads']}")
+        task.log(f"Threads: {p['threads']}   At once: {p.get('workers', 1)}")
 
         if mode in ("both", "align"):
             prefix = "Step 1 of 2: " if mode == "both" else ""
@@ -132,13 +134,10 @@ class AlignApp(ToolApp):
 
     # ---------- Alignment: SAM -> sorted, indexed BAM ----------
     def align_all(self, task, p, sams, prefix, count_success):
-        out, t = p["out_dir"], str(p["threads"])
-        done = []
-        for i, sam in enumerate(sams, 1):
-            if task.cancelled:
-                break
+        out, t = p["out_dir"], str(threads_each(p))
+
+        def work(sam):
             base = sam[:-4]
-            task.step(i, len(sams), f"{prefix}BAM for {base}")
             bam = os.path.join(out, f"{base}.bam")
             sorted_bam = os.path.join(out, f"{base}_sorted.bam")
             with open(os.path.join(out, f"{base}_process.log"), "a") as lf:
@@ -151,34 +150,37 @@ class AlignApp(ToolApp):
             if os.path.exists(bam):
                 os.remove(bam)
             if rc == 0:
-                done.append(sorted_bam)
                 if count_success:
                     task.item_done(base, rc)
                 else:
                     task.log(f"{base}: BAM ready", "success")
-            else:
-                task.item_done(f"{base} (BAM)", rc)
-        return done
+                return sorted_bam
+            task.item_done(f"{base} (BAM)", rc)
+            return None
+
+        done = for_each(task, [(s[:-4], s) for s in sams], work, p.get("workers", 1), f"{prefix}BAM for ")
+        return [b for b in done if b]
 
     # ---------- Consensus: BAM -> FASTA ----------
     def consensus_all(self, task, p, bams, prefix, sort_if_needed):
         out = p["out_dir"]
-        for i, bam in enumerate(bams, 1):
-            if task.cancelled:
-                return
+
+        def work(bam):
             base = bam_base(os.path.basename(bam))
-            task.step(i, len(bams), f"{prefix}consensus for {base}")
             log_path = os.path.join(out, f"{base}_process.log")
             if sort_if_needed:
                 bam = self.ensure_sorted(task, bam, base, p, log_path)
                 if bam is None:
                     task.item_done(base, 1)
-                    continue
+                    return
             out_prefix = os.path.join(out, base)
             rc = self.consensus(task, bam, out_prefix, p, log_path)
             if rc == 0 and os.path.exists(out_prefix + ".fa"):
                 os.replace(out_prefix + ".fa", out_prefix + ".fasta")
             task.item_done(base, rc)
+
+        for_each(task, [(bam_base(os.path.basename(b)), b) for b in bams], work,
+                 p.get("workers", 1), f"{prefix}consensus for ")
 
     @staticmethod
     def ensure_sorted(task, bam, base, p, log_path):
@@ -199,7 +201,7 @@ class AlignApp(ToolApp):
             sorted_bam = os.path.join(p["out_dir"], f"{base}_resorted.bam")
         task.log(f"{os.path.basename(bam)} is not sorted by position; sorting first", "warning")
         with open(log_path, "a") as lf:
-            rc = run_command(task, ["samtools", "sort", "-@", p["threads"], "-o", sorted_bam, bam], log_fh=lf)
+            rc = run_command(task, ["samtools", "sort", "-@", threads_each(p), "-o", sorted_bam, bam], log_fh=lf)
         return sorted_bam if rc == 0 else None
 
     @staticmethod

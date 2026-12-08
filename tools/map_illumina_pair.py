@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os
 import re
-from dmsc_common import MappingApp, launch, run_command, list_fastq
+from dmsc_common import MappingApp, launch, run_command, list_fastq, for_each, threads_each
 
 # จับคู่ R1/R2 จากท้ายชื่อไฟล์ เช่น
 #   S1_R1.fastq.gz, S1_R1_001.fastq.gz, SRR123_1.fq, sample.2.fastq
@@ -43,23 +43,24 @@ class IlluminaPairedApp(MappingApp):
 
         task.log(f"Reference: {p['ref']}")
         task.log(f"Output:    {p['out_dir']}")
-        task.log(f"Pairs:     {len(complete)}   Threads: {p['threads']}")
+        task.log(f"Pairs:     {len(complete)}   Threads: {p['threads']}   At once: {p.get('workers', 1)}")
 
+        t = threads_each(p)
         with open(log_path, "w") as log:
-            for i, (prefix, rp) in enumerate(complete.items(), 1):
-                if task.cancelled:
-                    break
-                task.step(i, len(complete), f"Mapping {prefix}")
-                task.log(f"R1: {rp['R1']}", "muted")
-                task.log(f"R2: {rp['R2']}", "muted")
+            def work(item):
+                prefix, rp = item
+                task.log(f"{prefix} R1: {rp['R1']}", "muted")
+                task.log(f"{prefix} R2: {rp['R2']}", "muted")
                 out_sam = os.path.join(p["out_dir"], f"{prefix}.sam")
                 with open(out_sam, "w") as sam:
-                    rc = run_command(task, ["minimap2", "-ax", "sr", "-t", p["threads"], p["ref"],
+                    rc = run_command(task, ["minimap2", "-ax", "sr", "-t", t, p["ref"],
                                             os.path.join(p["fastq_dir"], rp["R1"]),
                                             os.path.join(p["fastq_dir"], rp["R2"])],
                                      stdout=sam, log_fh=log)
                 log.write(f"{prefix} mapping {'completed successfully' if rc == 0 else 'FAILED'}.\n")
                 task.item_done(prefix, rc)
+
+            for_each(task, [(k, (k, v)) for k, v in complete.items()], work, p.get("workers", 1), "Mapping ")
 
         task.log(f"Log saved to {log_path}")
 

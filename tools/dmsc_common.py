@@ -18,6 +18,7 @@ import threading
 import traceback
 import subprocess
 from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
 import tkinter as tk
 from tkinter import filedialog, messagebox, font as tkfont
 
@@ -436,6 +437,7 @@ class BackgroundTask:
         self.q = queue.Queue()
         self.cancelled = False
         self.current_proc = None
+        self.procs = set()          # every external program running now (several samples at once)
         self.ok, self.failed = [], []
         self.fatal_msg = None
 
@@ -465,12 +467,12 @@ class BackgroundTask:
 
     def cancel(self):
         self.cancelled = True
-        proc = self.current_proc
-        if proc is not None and proc.poll() is None:
-            try:
-                proc.terminate()
-            except Exception:
-                pass
+        for proc in list(self.procs) + [self.current_proc]:
+            if proc is not None and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
 
     def _run(self, job, params):
         try:
@@ -504,6 +506,9 @@ class BackgroundTask:
 def stream_process(task, proc, log_fh=None, echo=True, stream=None):
     """อ่านข้อความของโปรเซสทีละบรรทัด (ค่าเริ่มต้นคือ stderr) เขียนลงไฟล์ log และแสดงในหน้าจอ"""
     task.current_proc = proc
+    procs = getattr(task, "procs", None)
+    if procs is not None:
+        procs.add(proc)
     for line in (stream or proc.stderr):
         if log_fh:
             log_fh.write(line)
@@ -511,6 +516,8 @@ def stream_process(task, proc, log_fh=None, echo=True, stream=None):
             task.log(line.rstrip(), "muted")
     rc = proc.wait()
     task.current_proc = None
+    if procs is not None:
+        procs.discard(proc)
     if log_fh:
         log_fh.flush()
     return rc
@@ -534,6 +541,37 @@ def run_command(task, cmd, stdout=None, stdin=None, log_fh=None, echo=True, merg
         return 127
     return stream_process(task, proc, log_fh, echo,
                           stream=proc.stdout if merge_output else proc.stderr)
+
+
+def default_workers():
+    """Samples at once: up to 4, never more than the CPU threads."""
+    return max(1, min(4, CPU_COUNT))
+
+
+def threads_each(p):
+    """CPU threads for one sample when p["workers"] samples run at the same time."""
+    return max(1, int(p["threads"]) // max(1, int(p.get("workers", 1))))
+
+
+def for_each(task, items, work, workers=1, label=""):
+    """Run work(item) for every (name, item), up to `workers` samples at the same time.
+    Shows progress; work() reports its own result. Returns the results in order (None if stopped)."""
+    n, lock, started = len(items), threading.Lock(), [0]
+
+    def one(entry):
+        name, item = entry
+        if task.cancelled:
+            return None
+        with lock:
+            started[0] += 1
+            i = started[0]
+        task.step(i, n, f"{label}{name}")
+        return work(item)
+
+    if workers <= 1 or n <= 1:
+        return [one(e) for e in items]
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        return list(ex.map(one, items))
 
 
 def list_fastq(folder):
@@ -730,6 +768,24 @@ def threads_field(parent):
     return f
 
 
+def workers_field(parent):
+    f = NumberField(parent, "Samples at once", 1, max(1, CPU_COUNT), 1, default_workers())
+    f.pack(fill="x", pady=(8, 0))
+    label(parent, "Threads are shared between the samples that run together", font="tiny",
+          color="muted").pack(fill="x", pady=(4, 0))
+    return f
+
+
+def read_workers(field):
+    try:
+        w = int(field.get())
+        if w < 1:
+            raise ValueError
+    except ValueError:
+        raise ValueError("Samples at once must be a whole number of 1 or more.")
+    return w
+
+
 def read_threads(field):
     try:
         threads = int(field.get())
@@ -761,6 +817,7 @@ class MappingApp(ToolApp):
         c2, b2 = section(parent, "Settings")
         c2.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
         self.threads = threads_field(b2)
+        self.workers = workers_field(b2)
 
     def get_params(self):
         ref, fq, out = self.ref.get(), self.fastq.get(), self.out.get()
@@ -772,7 +829,8 @@ class MappingApp(ToolApp):
             raise ValueError("Choose an existing FASTQ folder.")
         if not out:
             raise ValueError("Choose an output folder.")
-        return {"ref": ref, "fastq_dir": fq, "out_dir": out, "threads": read_threads(self.threads)}
+        return {"ref": ref, "fastq_dir": fq, "out_dir": out, "threads": read_threads(self.threads),
+                "workers": read_workers(self.workers)}
 
 
 def launch(app_cls):

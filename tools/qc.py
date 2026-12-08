@@ -3,14 +3,15 @@ import os
 import tkinter as tk
 from datetime import datetime
 from dmsc_common import (ToolApp, PathField, Segmented, section, two_columns, threads_field,
-                         read_threads, label, launch, run_command, list_fastq, strip_fastq_ext,
-                         describe_files, ctk)
+                         read_threads, workers_field, read_workers, label, launch, run_command,
+                         list_fastq, strip_fastq_ext, describe_files, for_each, threads_each, ctk)
+from map_illumina_pair import find_pairs
 
 # คำอธิบายสิ่งที่จะรัน แสดงใต้ตัวเลือกให้ผู้ใช้เห็นก่อนกด Run
 ACTIONS = {
     ("qc", "illumina"): "Runs FastQC on each FASTQ file and saves one HTML report per file.",
     ("qc", "nanopore"): "Runs NanoStat and NanoPlot on each FASTQ file, with one folder per sample.",
-    ("trim", "illumina"): "Trims adapters and low-quality bases with fastp. Saves trimmed_<file> plus a fastp report.",
+    ("trim", "illumina"): "Trims adapters and low-quality bases with fastp. R1/R2 files are trimmed together as pairs. Saves trimmed_<file> plus a fastp report.",
     ("trim", "nanopore"): "Removes adapters with Porechop. Saves trimmed_<file>.",
 }
 STEP_LABEL = {"qc": "Checking", "trim": "Trimming"}
@@ -51,6 +52,7 @@ class QCApp(ToolApp):
         self.action_lbl = label(b2, "", font="small", color="muted", wraplength=330)
         self.action_lbl.pack(fill="x", pady=(10, 14))
         self.threads = threads_field(b2)
+        self.workers = workers_field(b2)
 
         self.mode.trace_add("write", self._update_action)
         self.platform.trace_add("write", self._update_action)
@@ -66,7 +68,7 @@ class QCApp(ToolApp):
         if not out:
             raise ValueError("Choose an output folder.")
         return {"input_dir": inp, "out_dir": out, "threads": read_threads(self.threads),
-                "mode": self.mode.get(), "platform": self.platform.get()}
+                "workers": read_workers(self.workers), "mode": self.mode.get(), "platform": self.platform.get()}
 
     # ---------------------------------------------------------
     def job(self, task, p):
@@ -80,31 +82,59 @@ class QCApp(ToolApp):
         os.makedirs(result, exist_ok=True)
         log_path = os.path.join(result, "process_log.txt")
 
+        # what to run: one item per file, except Illumina trimming, where R1 and R2 are trimmed together
+        items = [(strip_fastq_ext(n), ("single", n)) for n in files]
+        if mode == "trim" and platform == "illumina":
+            pairs, unmatched = find_pairs(files)
+            items = []
+            for prefix, rp in sorted(pairs.items()):
+                if "R1" in rp and "R2" in rp:
+                    items.append((prefix, ("pair", rp["R1"], rp["R2"])))
+                else:
+                    unmatched += list(rp.values())
+            items += [(strip_fastq_ext(n), ("single", n)) for n in sorted(unmatched)]
+            if any(kind == "pair" for _, (kind, *_) in items):
+                task.log(f"{sum(k == 'pair' for _, (k, *_) in items)} R1/R2 pairs are trimmed together")
+
         task.log(f"Task:     {'Quality check' if mode == 'qc' else 'Trim reads'} ({platform.capitalize()})")
         task.log(f"Input:    {p['input_dir']}")
         task.log(f"Output:   {result}")
-        task.log(f"Files:    {len(files)}   Threads: {p['threads']}")
+        task.log(f"Files:    {len(files)}   Threads: {p['threads']}   At once: {p.get('workers', 1)}")
 
         with open(log_path, "a") as log:
             log.write(f"=== {mode.upper()} pipeline for {platform.capitalize()} ===\n"
                       f"Input: {p['input_dir']}\nOutput: {result}\n")
-            for i, name in enumerate(files, 1):
-                if task.cancelled:
-                    break
-                base = strip_fastq_ext(name)
-                task.step(i, len(files), f"{STEP_LABEL[mode]} {base}")
-                log.write(f"\n==== {name} ====\n")
-                rc = self.process(task, p, os.path.join(p["input_dir"], name), name, base, result, log)
-                log.write(f"{name}: {'done' if rc == 0 else f'failed (exit code {rc})'}\n")
+
+            def work(entry):
+                base, item = entry
+                log.write(f"\n==== {base} ====\n")
+                rc = self.process(task, p, item, base, result, log)
+                log.write(f"{base}: {'done' if rc == 0 else f'failed (exit code {rc})'}\n")
                 task.item_done(base, rc)
+
+            for_each(task, [(base, (base, item)) for base, item in items], work,
+                     p.get("workers", 1), f"{STEP_LABEL[mode]} ")
 
         task.log(f"Results saved in {result}")
         task.log(f"Log saved to {log_path}")
 
     @staticmethod
-    def process(task, p, src, name, base, result, log):
-        mode, platform, t = p["mode"], p["platform"], str(p["threads"])
+    def process(task, p, item, base, result, log):
+        mode, platform, t = p["mode"], p["platform"], str(threads_each(p))
+        src_of = lambda n: os.path.join(p["input_dir"], n)  # noqa: E731
 
+        if item[0] == "pair":  # Illumina trimming, R1 and R2 together
+            _, r1, r2 = item
+            return run_command(task, ["fastp", "-i", src_of(r1), "-I", src_of(r2),
+                                      "-o", os.path.join(result, f"trimmed_{r1}"),
+                                      "-O", os.path.join(result, f"trimmed_{r2}"),
+                                      "-w", min(int(t), 16),
+                                      "-h", os.path.join(result, f"{base}_fastp.html"),
+                                      "-j", os.path.join(result, f"{base}_fastp.json")],
+                               log_fh=log, merge_output=True)
+
+        name = item[1]
+        src = src_of(name)
         if mode == "qc" and platform == "illumina":
             return run_command(task, ["fastqc", "--outdir", result, "--threads", t, src], log_fh=log, merge_output=True)
 
@@ -121,7 +151,7 @@ class QCApp(ToolApp):
 
         out_path = os.path.join(result, f"trimmed_{name}")
         if platform == "illumina":
-            return run_command(task, ["fastp", "-i", src, "-o", out_path, "-w", min(p["threads"], 16),
+            return run_command(task, ["fastp", "-i", src, "-o", out_path, "-w", min(int(t), 16),
                                       "-h", os.path.join(result, f"{base}_fastp.html"),
                                       "-j", os.path.join(result, f"{base}_fastp.json")],
                                log_fh=log, merge_output=True)

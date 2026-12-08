@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import os
-from dmsc_common import MappingApp, launch, run_command, list_fastq, strip_fastq_ext
+from dmsc_common import MappingApp, launch, run_command, list_fastq, strip_fastq_ext, for_each, threads_each
 
 
 class NanoporeMapApp(MappingApp):
@@ -18,20 +18,20 @@ class NanoporeMapApp(MappingApp):
 
         task.log(f"Reference: {p['ref']}")
         task.log(f"Output:    {p['out_dir']}")
-        task.log(f"Samples:   {len(files)}   Threads: {p['threads']}")
+        task.log(f"Samples:   {len(files)}   Threads: {p['threads']}   At once: {p.get('workers', 1)}")
 
+        t = threads_each(p)
         with open(log_path, "a") as log:
-            for i, name in enumerate(files, 1):
-                if task.cancelled:
-                    break
+            def work(name):
                 base = strip_fastq_ext(name)
-                task.step(i, len(files), f"Mapping {base}")
                 out_sam = os.path.join(p["out_dir"], base + ".sam")
                 log.write(f"\n==== Processing {name} ====\n")
-                rc = run_command(task, ["minimap2", "-ax", "map-ont", "-t", p["threads"], "-o", out_sam,
+                rc = run_command(task, ["minimap2", "-ax", "map-ont", "-t", t, "-o", out_sam,
                                         p["ref"], os.path.join(p["fastq_dir"], name)], log_fh=log)
                 log.write(f"{'Finished' if rc == 0 else 'Error processing'} {name}\n")
                 task.item_done(base, rc)
+
+            for_each(task, [(strip_fastq_ext(n), n) for n in files], work, p.get("workers", 1), "Mapping ")
 
         task.log(f"Log saved to {log_path}")
 
