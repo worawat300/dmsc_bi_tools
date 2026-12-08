@@ -3,6 +3,11 @@ name: conda package
 
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the package to anaconda.org"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -24,11 +29,11 @@ jobs:
       - name: Build and test
         run: conda build conda_recipe/recipe -c conda-forge -c bioconda --override-channels --output-folder conda-out
       - name: Upload to anaconda.org
-        if: startsWith(github.ref, 'refs/tags/v') && env.ANACONDA_TOKEN != ''
+        if: (startsWith(github.ref, 'refs/tags/v') || inputs.upload) && env.ANACONDA_TOKEN != ''
         env:
           ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
-        run: anaconda -t "$ANACONDA_TOKEN" upload --force conda-out/noarch/*
+        run: anaconda -t "$ANACONDA_TOKEN" upload --force conda-out/noarch/*.conda
       - uses: actions/upload-artifact@v4
         with:
           name: conda-package
-          path: conda-out/noarch/*
+          path: conda-out/noarch/*.conda
