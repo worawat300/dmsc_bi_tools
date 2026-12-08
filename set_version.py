@@ -16,6 +16,13 @@ TARGETS = [
     ("tools/dmsc_common.py", [
         (rf'^VERSION = "v{V}"', 'VERSION = "v{v}"'),
     ]),
+    # download links in README (sizes are updated by hand)
+    ("README.md", [
+        (rf"releases/download/v{V}/DMScTools-{V}-", "releases/download/v{v}/DMScTools-{v}-"),
+        (rf"DMScTools-{V}-Windows", "DMScTools-{v}-Windows"),
+        (rf"DMScTools-{V}-MacOSX", "DMScTools-{v}-MacOSX"),
+        (rf"DMScTools-{V}-Linux", "DMScTools-{v}-Linux"),
+    ]),
     ("conda_recipe/recipe/meta.yaml", [
         (rf'^\{{% set version = "{V}" %\}}', '{{% set version = "{v}" %}}'),
     ]),

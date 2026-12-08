@@ -23,9 +23,11 @@ no administrator password are needed during installation.
 
 | Computer | File | How |
 |---|---|---|
-| **Windows 10 (21H2+) / 11** | `DMScTools-<version>-Windows-x64-Setup.exe` | Double-click. Needs WSL turned on (see below). |
-| **macOS (Intel and Apple Silicon)** | `DMScTools-<version>-MacOSX-x86_64.pkg` | Double-click, choose *Install for me only*. On M1–M4 Macs it runs through Rosetta 2, which macOS offers to install. |
-| **Linux / WSL** | `DMScTools-<version>-Linux-x86_64.sh` | `bash DMScTools-<version>-Linux-x86_64.sh` |
+| **Windows 10 (21H2+) / 11** | [⬇ DMScTools-1.1-\1-x64-Setup.exe](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.1/DMScTools-1.1-\1-x64-Setup.exe) (616 MB) | Double-click. Needs WSL turned on (see below). |
+| **macOS (Intel and Apple Silicon)** | [⬇ DMScTools-1.1-\1-x86_64.pkg](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.1/DMScTools-1.1-\1-x86_64.pkg) (414 MB) | Double-click, choose *Install for me only*. On M1–M4 Macs it runs through Rosetta 2, which macOS offers to install. |
+| **Linux / WSL** | [⬇ DMScTools-1.1-\1-x86_64.sh](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.1/DMScTools-1.1-\1-x86_64.sh) (489 MB) | `bash DMScTools-1.1-\1-x86_64.sh` |
+
+Click a file name to download it. Older versions and release notes: [all releases](https://github.com/worawat300/dmsc_bi_tools/releases).
 
 Then open **DMSc Tools** from the Start menu (Windows), Applications in your home folder or Launchpad (macOS),
 or your applications menu (Linux). From a terminal: `~/DMScTools/bin/dmsc-tools` (Linux).
