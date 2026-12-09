@@ -22,6 +22,14 @@ TARGETS = [
         (rf"DMScTools-{V}-Windows", "DMScTools-{v}-Windows"),
         (rf"DMScTools-{V}-MacOSX", "DMScTools-{v}-MacOSX"),
         (rf"DMScTools-{V}-Linux", "DMScTools-{v}-Linux"),
+        (rf"File \(version {V}\)", "File (version {v})"),
+    ]),
+    ("README.th.md", [
+        (rf"releases/download/v{V}/DMScTools-{V}-", "releases/download/v{v}/DMScTools-{v}-"),
+        (rf"DMScTools-{V}-Windows", "DMScTools-{v}-Windows"),
+        (rf"DMScTools-{V}-MacOSX", "DMScTools-{v}-MacOSX"),
+        (rf"DMScTools-{V}-Linux", "DMScTools-{v}-Linux"),
+        (rf"ไฟล์ \(เวอร์ชัน {V}\)", "ไฟล์ (เวอร์ชัน {v})"),
     ]),
     ("conda_recipe/recipe/meta.yaml", [
         (rf'^\{{% set version = "{V}" %\}}', '{{% set version = "{v}" %}}'),
