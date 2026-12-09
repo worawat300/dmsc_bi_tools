@@ -11,7 +11,8 @@ SCRIPT_DIR = os.path.join(BASE_DIR, "tools")
 sys.path.insert(0, SCRIPT_DIR)
 
 from dmsc_common import (ctk, C, AUTHOR, make_window, set_theme, is_dark,  # noqa: E402
-                         Header, label, hline, button, badge, chip, card)
+                         Header, label, hline, button, badge, chip, card, TEXT_SIZES, DEFAULT_TEXT_SCALE,
+                         current_text_scale, set_text_scale, bind_text_size_keys)
 
 # คอลัมน์ตามลำดับงาน: (เลขขั้น, ชื่อขั้น, [เครื่องมือ])
 # เครื่องมือ: (ตัวย่อ, ชื่อ, คำอธิบาย, โปรแกรมที่ใช้, ไฟล์สคริปต์)
@@ -43,7 +44,7 @@ class MainLauncher:
 
         Header(root, "DMSc Bioinformatics Tools",
                "Quality control, read mapping and consensus building for Illumina and Nanopore data",
-               badge_text="BI", right=self._theme_switch).pack(fill="x")
+               badge_text="BI", right=self._header_controls).pack(fill="x")
 
         # แถบสถานะด้านล่าง
         status = ctk.CTkFrame(root, fg_color=C["surface"], corner_radius=0)
@@ -103,12 +104,50 @@ class MainLauncher:
                     self._row_card(colf, *tool)
 
     # ---------------------------------------------------------
+    def _header_controls(self, parent):
+        self._theme_switch(parent)
+        self._text_size_button(parent)
+
     def _theme_switch(self, parent):
         self.dark = tk.BooleanVar(value=is_dark())
         ctk.CTkSwitch(parent, text="Dark", variable=self.dark, command=self._toggle_theme,
                       progress_color=C["btn"], button_color=C["surface"], button_hover_color=C["chip"],
                       fg_color=C["btn_off"], text_color=C["muted"],
                       font=ctk.CTkFont(size=13)).pack(side="left", padx=(0, 14))
+
+    def _size_text(self, scale):
+        return f"Aa  {round(scale * 100)}%"
+
+    def _text_size_button(self, parent):
+        self.size_btn = button(parent, self._size_text(current_text_scale()), self._open_size_menu,
+                               kind="secondary", height=36, font="small_b")
+        self.size_btn.pack(side="left", padx=(0, 14))
+        self.size_var = tk.DoubleVar(value=current_text_scale())
+        self.size_menu = tk.Menu(self.root, tearoff=0)
+        for scale, name in TEXT_SIZES:
+            extra = "  (default)" if scale == DEFAULT_TEXT_SCALE else ""
+            self.size_menu.add_radiobutton(label=f"{name}   {round(scale * 100)}%{extra}", variable=self.size_var,
+                                           value=scale, command=lambda s=scale: self._set_size(s))
+        self.size_menu.add_separator()
+        self.size_menu.add_command(label="Used by every window · Ctrl + / Ctrl −", state="disabled")
+        bind_text_size_keys(self.root, on_change=self._size_changed)
+
+    def _open_size_menu(self):
+        b = self.size_btn
+        try:
+            self.size_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
+        finally:
+            self.size_menu.grab_release()
+
+    def _set_size(self, scale):
+        set_text_scale(scale)
+        self._size_changed(scale)
+
+    def _size_changed(self, scale):
+        self.size_var.set(scale)
+        self.size_btn.configure(text=self._size_text(scale))
+        self.status_lbl.configure(text=f"Text size {round(scale * 100)}% · tools opened from now on use it too",
+                                  text_color=C["muted"])
 
     def _toggle_theme(self):
         set_theme("dark" if self.dark.get() else "light")

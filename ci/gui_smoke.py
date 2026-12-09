@@ -64,6 +64,10 @@ def launcher(mode):
         pump(root)
         app.dark.set(not app.dark.get())
         app._toggle_theme()
+        for scale, _ in dc.TEXT_SIZES:          # every text size, then back to the default
+            app._set_size(scale)
+            pump(root, 3)
+        app._set_size(dc.DEFAULT_TEXT_SCALE)
         return root
     return build
 
@@ -80,6 +84,20 @@ def tool(module, cls, actions=()):
         for a in actions:
             a(app)
             pump(root, 3)
+        reads = getattr(app, "reads", None)
+        if reads is not None and SAMPLE_DIR:     # Files per sample: each layout, then the sample list
+            reads.path_field.var.set(SAMPLE_DIR)
+            for layout in ("folder", "name", "file"):
+                reads.layout.set(layout)
+                reads.sub.set(layout != "folder")
+                pump(root, 3)
+            reads.layout.set("folder")
+            dlg = dc.SamplesDialog(root, reads)
+            pump(root, 5)
+            dlg.rows[0][2].set("Renamed_01")
+            dlg.ok()
+            assert reads.selection.get(dlg.rows[0][0]) == "Renamed_01", "rename not kept"
+            pump(root, 3)
         try:
             app.get_params()       # empty form: must raise ValueError, never crash
         except ValueError:
@@ -88,7 +106,24 @@ def tool(module, cls, actions=()):
     return build
 
 
+SAMPLE_DIR = ""
+
+
+def make_sample_dir():
+    """A small MinKNOW-like folder for the Files-per-sample controls."""
+    import tempfile
+    base = tempfile.mkdtemp(prefix="dmsc-gui-")
+    for b in ("barcode01", "barcode02", "unclassified"):
+        os.makedirs(os.path.join(base, b))
+        for i in range(3):
+            with open(os.path.join(base, b, f"FAX_{b}_{i}.fastq"), "w") as fh:
+                fh.write("@r\nACGT\n+\nIIII\n")
+    return base
+
+
 def main():
+    global SAMPLE_DIR
+    SAMPLE_DIR = make_sample_dir()
     os.environ.setdefault("DMSC_THEME", "light")
     results = [
         check("launcher-light", launcher("light")),

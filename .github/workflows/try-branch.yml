@@ -1,0 +1,36 @@
+# Runs on trial branches (try/...): window test, full pipeline test and a speed comparison
+# against the released v1.1, using the tools from the v1.1 Linux installer. Does not change main.
+name: Trial branch check
+
+on:
+  push:
+    branches: ["try/**"]
+
+jobs:
+  test-and-compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools from the released v1.1 Linux installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.1 -R "$GITHUB_REPOSITORY" -p "DMScTools-*-Linux-x86_64.sh" -D dl
+          bash dl/DMScTools-*.sh -b -p "$HOME/DMScTools"
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+          nproc
+      - name: Open every window (this branch's code)
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" "$HOME/DMScTools/bin/python" ci/gui_smoke.py --app .
+      - name: Full pipeline test (this branch's code)
+        run: PATH="$HOME/DMScTools/bin:$PATH" python ci/pipeline_test.py --app . --out "$RUNNER_TEMP/pipeline"
+      - name: Speed comparison, 20 samples per platform
+        run: |
+          PATH="$HOME/DMScTools/bin:$PATH" python ci/benchmark_compare.py \
+            --base "$HOME/DMScTools/share/dmsc_bi_tools" --new . --samples 20 --workers 2,4 --out "$RUNNER_TEMP/compare"
+          cat "$RUNNER_TEMP/compare/compare.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: ${{ runner.temp }}/compare/compare.*

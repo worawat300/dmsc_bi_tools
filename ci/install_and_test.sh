@@ -35,11 +35,11 @@ RUN=()
 [ "$OS" = "Linux" ] && RUN=(xvfb-run -a -s "-screen 0 1600x1000x24")
 
 echo "::group::Open every window (real CustomTkinter)"
-${RUN[@]+"${RUN[@]}"} "$PY" ci/gui_smoke.py --app "$APP"
+${RUN[@]+"${RUN[@]}"} "$PY" -X faulthandler ci/gui_smoke.py --app "$APP"
 echo "::endgroup::"
 
 echo "::group::Start the installed app"
-${RUN[@]+"${RUN[@]}"} "$PY" ci/launch_check.py "$PREFIX/bin/dmsc-tools"
+${RUN[@]+"${RUN[@]}"} "$PY" -X faulthandler ci/launch_check.py "$PREFIX/bin/dmsc-tools"
 echo "::endgroup::"
 
 echo "Full pipeline test (QC, trimming, mapping, consensus) with the installed tools"
