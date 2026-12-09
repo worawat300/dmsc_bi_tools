@@ -15,11 +15,13 @@
 [![Installers](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/installers.yml/badge.svg)](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/installers.yml)
 [![Windows installer](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/windows.yml/badge.svg)](https://github.com/worawat300/dmsc_bi_tools/actions/workflows/windows.yml)
 
-**สารบัญ:** [ติดตั้ง](#1-ติดตั้ง) · [วิธีใช้โปรแกรม](#2-วิธีใช้โปรแกรม) · [ตัวอย่างการใช้งาน](#3-ตัวอย่างการใช้งาน) ·
-[ไฟล์ผลลัพธ์](#4-ไฟล์ผลลัพธ์) · [แก้ปัญหา](#5-แก้ปัญหา) · [ติดตั้งด้วย conda](#6-ติดตั้งด้วย-conda) ·
-[สำหรับผู้พัฒนา](#7-สำหรับผู้พัฒนา)
+**สารบัญ:** [ติดตั้ง](#install) · [วิธีใช้โปรแกรม](#usage) · [ตัวอย่างการใช้งาน](#examples) ·
+[ไฟล์ผลลัพธ์](#outputs) · [แก้ปัญหา](#troubleshooting) · [ติดตั้งด้วย conda](#conda) ·
+[สำหรับผู้พัฒนา](#developers)
 
 ---
+
+<a id="install"></a>
 
 ## 1. ติดตั้ง
 
@@ -51,6 +53,8 @@ wsl --install --no-distribution
 หรือจากเมนูโปรแกรม (Linux) ถ้าใช้ terminal บน Linux: `~/DMScTools/bin/dmsc-tools`
 
 ---
+
+<a id="usage"></a>
 
 ## 2. วิธีใช้โปรแกรม
 
@@ -161,6 +165,8 @@ wsl --install --no-distribution
 
 ---
 
+<a id="examples"></a>
+
 ## 3. ตัวอย่างการใช้งาน
 
 **ไข้หวัดใหญ่ Nanopore (โฟลเดอร์ run ของ MinKNOW)**
@@ -182,6 +188,8 @@ wsl --install --no-distribution
 
 ---
 
+<a id="outputs"></a>
+
 ## 4. ไฟล์ผลลัพธ์
 
 | เครื่องมือ | ไฟล์ |
@@ -198,6 +206,8 @@ wsl --install --no-distribution
 
 ---
 
+<a id="troubleshooting"></a>
+
 ## 5. แก้ปัญหา
 
 | ปัญหา | วิธีแก้ |
@@ -212,6 +222,8 @@ wsl --install --no-distribution
 | พื้นที่ดิสก์เต็ม | เอาติ๊ก *Keep joined files* ออก และลบโฟลเดอร์ `merged_fastq` เก่า |
 
 ---
+
+<a id="conda"></a>
 
 ## 6. ติดตั้งด้วย conda
 
@@ -237,6 +249,8 @@ bash Miniconda3-latest-*.sh
 ```
 
 ---
+
+<a id="developers"></a>
 
 ## 7. สำหรับผู้พัฒนา
 
