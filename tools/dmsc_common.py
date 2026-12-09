@@ -214,27 +214,24 @@ def bind_text_size_keys(root, on_change=None):
 
 def make_window(title, size=(1040, 800), minsize=(860, 640)):
     set_theme(_theme_from_env())
-    try:  # measure the screen before any window exists (changing the scale later resets the window size)
-        probe = tk.Tk()
-        probe.withdraw()
-        sw, sh = probe.winfo_screenwidth(), probe.winfo_screenheight()
-        probe.destroy()
-    except tk.TclError:
-        sw, sh = 1920, 1080
     scale = text_scale()
-    fit = min((sh - 110) / minsize[1], (sw - 60) / minsize[0])
-    if scale > fit and not os.environ.get("DMSC_SCALE"):
-        # this screen is too small for the chosen size: use the largest size that fits (the choice is kept)
-        scale = max([s for s, _ in TEXT_SIZES if s <= fit] or [1.0])
     set_text_scale(scale, save=False)
     root = ctk.CTk(fg_color=C["bg"])
     root.title(title)
+    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+    fit = min((sh - 110) / minsize[1], (sw - 60) / minsize[0])
+    if scale > fit and not os.environ.get("DMSC_SCALE"):
+        # this screen is too small for the chosen size: use the largest size that fits (the choice is kept)
+        scale = max([s_ for s_, _ in TEXT_SIZES if s_ <= fit] or [1.0])
+        set_text_scale(scale, save=False)
     init_fonts(root)
     # keep the window on the screen (sizes here are before scaling)
     w = min(size[0], int((sw - 60) / scale))
     h = min(size[1], int((sh - 110) / scale))
     root.geometry(f"{w}x{h}")
     root.minsize(min(minsize[0], w), min(minsize[1], h))
+    # CustomTkinter re-applies the window size shortly after a scale change: set ours again afterwards
+    root.after(200, lambda: root.winfo_exists() and root.geometry(f"{w}x{h}"))
     bind_text_size_keys(root)
     return root
 
