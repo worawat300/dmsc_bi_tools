@@ -11,6 +11,7 @@ dmsc_common.py
 """
 import os
 import re
+import json
 import sys
 import queue
 import shutil
@@ -36,6 +37,8 @@ except ImportError:
 
 AUTHOR = "Developed by Dr. Worawat Dangsagul"
 VERSION = "v1.1"
+
+import dmsc_reads as reads_lib  # noqa: E402  (file discovery and joining; plain module)
 
 FASTA_TYPES = [("FASTA files", "*.fa *.fasta *.fna"), ("All files", "*.*")]
 FASTQ_EXTS = (".fastq.gz", ".fq.gz", ".fastq", ".fq")
@@ -130,20 +133,109 @@ def init_fonts(root):
     )
 
 
-def make_window(title, size=(1040, 800), minsize=(860, 640)):
-    set_theme(_theme_from_env())
+# ============================================================
+# ขนาดตัวอักษร (ใช้กับทุกหน้าต่าง และจำค่าไว้)
+# ============================================================
+SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".dmsc-tools", "settings.json")
+TEXT_SIZES = [(1.0, "Normal"), (1.15, "Large"), (1.25, "Larger"), (1.5, "Largest")]
+DEFAULT_TEXT_SCALE = 1.15
+_SCALE = [DEFAULT_TEXT_SCALE]
+
+
+def load_settings():
     try:
-        scale = float(os.environ.get("DMSC_SCALE", "0"))
-        if scale > 0:
-            ctk.set_widget_scaling(scale)
-            ctk.set_window_scaling(scale)
+        with open(SETTINGS_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_settings(**values):
+    try:
+        data = load_settings()
+        data.update(values)
+        os.makedirs(os.path.dirname(SETTINGS_PATH), exist_ok=True)
+        with open(SETTINGS_PATH, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1)
+    except Exception:
+        pass
+
+
+def text_scale():
+    """DMSC_SCALE (if set) wins; then the saved choice; then the default (115%)."""
+    try:
+        env = float(os.environ.get("DMSC_SCALE", "0"))
+        if env > 0:
+            return env
     except ValueError:
         pass
+    saved = load_settings().get("text_scale")
+    return saved if saved in [s for s, _ in TEXT_SIZES] else DEFAULT_TEXT_SCALE
+
+
+def set_text_scale(scale, save=True):
+    _SCALE[0] = scale
+    ctk.set_widget_scaling(scale)
+    ctk.set_window_scaling(scale)
+    if save:
+        save_settings(text_scale=scale)
+
+
+def current_text_scale():
+    return _SCALE[0]
+
+
+def bind_text_size_keys(root, on_change=None):
+    """Ctrl + / Ctrl − / Ctrl 0 (Cmd on Mac) step through the text sizes in this window."""
+    levels = [s for s, _ in TEXT_SIZES]
+
+    def step(direction):
+        cur = current_text_scale()
+        if direction == 0:
+            new = DEFAULT_TEXT_SCALE
+        else:
+            i = min(range(len(levels)), key=lambda k: abs(levels[k] - cur))
+            new = levels[max(0, min(len(levels) - 1, i + direction))]
+        if new != cur:
+            set_text_scale(new)
+            if on_change:
+                on_change(new)
+        return "break"
+
+    mods = ["Control"] + (["Command"] if sys.platform == "darwin" else [])
+    for mod in mods:
+        for key, d in (("plus", 1), ("equal", 1), ("KP_Add", 1), ("minus", -1), ("KP_Subtract", -1), ("0", 0)):
+            try:
+                root.bind_all(f"<{mod}-{key}>", lambda e, d=d: step(d))
+            except tk.TclError:
+                pass
+
+
+def make_window(title, size=(1040, 800), minsize=(860, 640)):
+    set_theme(_theme_from_env())
+    try:  # measure the screen before any window exists (changing the scale later resets the window size)
+        probe = tk.Tk()
+        probe.withdraw()
+        sw, sh = probe.winfo_screenwidth(), probe.winfo_screenheight()
+        probe.destroy()
+    except tk.TclError:
+        sw, sh = 1920, 1080
+    scale = text_scale()
+    fit = min((sh - 110) / minsize[1], (sw - 60) / minsize[0])
+    if scale > fit and not os.environ.get("DMSC_SCALE"):
+        # this screen is too small for the chosen size: use the largest size that fits (the choice is kept)
+        scale = max([s for s, _ in TEXT_SIZES if s <= fit] or [1.0])
+    set_text_scale(scale, save=False)
     root = ctk.CTk(fg_color=C["bg"])
     root.title(title)
     init_fonts(root)
-    root.geometry(f"{size[0]}x{size[1]}")
-    root.minsize(*minsize)
+    # keep the window on the screen (sizes here are before scaling)
+    w = min(size[0], int((sw - 60) / scale))
+    h = min(size[1], int((sh - 110) / scale))
+    root.geometry(f"{w}x{h}")
+    root.minsize(min(minsize[0], w), min(minsize[1], h))
+    bind_text_size_keys(root)
     return root
 
 
@@ -317,6 +409,204 @@ class PathField(ctk.CTkFrame):
 
     def get(self):
         return self.var.get().strip()
+
+
+def checkbox(parent, text, var):
+    return ctk.CTkCheckBox(parent, text=text, variable=var, onvalue=True, offvalue=False, font=FONTS["small"],
+                           text_color=C["text"], fg_color=C["btn"], hover_color=C["btn_hover"],
+                           border_color=C["faint"], checkmark_color=C["btn_text"], corner_radius=4,
+                           border_width=2, checkbox_width=20, checkbox_height=20)
+
+
+class ReadsOptions(ctk.CTkFrame):
+    """'Files per sample' under a FASTQ folder box: layout, sub-folders, joined files, and the sample list."""
+    LAYOUTS = [("One file per sample", "file"), ("One folder per sample", "folder"), ("Join by file name", "name")]
+
+    def __init__(self, parent, path_field, paired=False):
+        super().__init__(parent, fg_color=C["input"], corner_radius=8, border_width=1, border_color=C["border"])
+        self.path_field, self.paired, self.selection = path_field, paired, {}
+        self.layout = tk.StringVar(value="file")
+        self.sub, self.keep, self.uncl = tk.BooleanVar(value=False), tk.BooleanVar(value=True), tk.BooleanVar(value=False)
+
+        top = ctk.CTkFrame(self, fg_color="transparent")
+        top.pack(fill="x", padx=12, pady=(10, 2))
+        label(top, "Files per sample", font="small_b").pack(side="left", padx=(0, 10))
+        self._by_label = {lbl: key for lbl, key in self.LAYOUTS}
+        self._by_key = {key: lbl for lbl, key in self.LAYOUTS}
+        self.menu = ctk.CTkOptionMenu(top, values=[lbl for lbl, _ in self.LAYOUTS], width=220, height=32,
+                                      corner_radius=8, font=FONTS["small"], dropdown_font=FONTS["small"],
+                                      fg_color=C["surface"], button_color=C["chip"], button_hover_color=C["border"],
+                                      text_color=C["text"], dropdown_fg_color=C["surface"],
+                                      dropdown_text_color=C["text"], dropdown_hover_color=C["chip"],
+                                      command=lambda lbl: self.layout.set(self._by_label[lbl]))
+        self.menu.set(self._by_key["file"])
+        self.menu.pack(side="left")
+        self.help = label(self, "", font="tiny", color="muted")
+        self.help.pack(fill="x", padx=12, pady=(2, 2))
+        row = ctk.CTkFrame(self, fg_color="transparent")
+        row.pack(fill="x", padx=12, pady=(4, 4))
+        checkbox(row, "Look inside sub-folders too", self.sub).pack(side="left", padx=(0, 16))
+        self.keep_cb = checkbox(row, "Keep joined files", self.keep)
+        self.uncl_cb = checkbox(row, "Include 'unclassified'", self.uncl)
+        foot = ctk.CTkFrame(self, fg_color="transparent")
+        foot.pack(fill="x", padx=12, pady=(2, 10))
+        button(foot, "Show samples…", self.show_samples, kind="secondary", height=30, font="small_b").pack(side="left")
+        label(foot, "untick, rename or load a sample sheet", font="tiny", color="muted").pack(side="left", padx=(10, 0))
+        self.row = row
+        for v in (self.layout, self.sub, self.uncl):
+            v.trace_add("write", self.changed)
+        path_field.describe = self.describe
+        path_field.var.trace_add("write", lambda *_: self.selection.clear())
+        self.changed()
+
+    def is_paired(self):
+        return self.paired() if callable(self.paired) else bool(self.paired)
+
+    def scan(self):
+        return reads_lib.discover(self.path_field.get(), self.layout.get(), self.sub.get(), self.is_paired(),
+                                  self.uncl.get())
+
+    def describe(self, path):
+        if not os.path.isdir(path):
+            return "Folder not found", False
+        samples, unused = self.scan()
+        if self.selection:
+            samples = reads_lib.apply_selection(samples, self.selection)
+        return reads_lib.summary(samples, unused, self.is_paired())
+
+    HELP = {"file": "Each FASTQ file, or R1/R2 pair, is one sample (as in v1.1).",
+            "folder": "Each sub-folder is one sample, e.g. MinKNOW fastq_pass/barcode01/; its files are joined.",
+            "name": "Files that differ only in lane (L001–L004) are joined into one sample."}
+
+    def changed(self, *_):
+        layout = self.layout.get()
+        if self.menu.get() != self._by_key[layout]:
+            self.menu.set(self._by_key[layout])
+        self.help.configure(text=self.HELP[layout])
+        self.keep_cb.pack_forget()
+        self.uncl_cb.pack_forget()
+        if layout != "file" or self.sub.get():
+            self.keep_cb.pack(side="left", padx=(0, 16))
+        if layout == "folder":
+            self.uncl_cb.pack(side="left", padx=(0, 16))
+        self.selection = {}
+        self.path_field.refresh_hint()
+
+    def get(self):
+        return {"layout": self.layout.get(), "subfolders": self.sub.get(), "keep_joined": self.keep.get(),
+                "include_unclassified": self.uncl.get(), "selection": dict(self.selection)}
+
+    def show_samples(self):
+        if not os.path.isdir(self.path_field.get()):
+            messagebox.showinfo("Samples", "Choose an existing FASTQ folder first.", parent=self.winfo_toplevel())
+            return
+        SamplesDialog(self.winfo_toplevel(), self)
+
+
+class SamplesDialog(ctk.CTkToplevel):
+    """Every sample found: untick to leave out, type a new name, or load a sample sheet."""
+
+    def __init__(self, master, opts):
+        super().__init__(master, fg_color=C["bg"])
+        self.opts = opts
+        self.title("Samples")
+        self.geometry("820x560")
+        self.transient(master)
+        samples, unused = opts.scan()
+        folder = opts.path_field.get()
+
+        head = ctk.CTkFrame(self, fg_color="transparent")
+        head.pack(fill="x", padx=20, pady=(16, 8))
+        text = f"{len(samples)} samples in {folder}"
+        if unused:
+            text += f"  ·  {len(unused)} files not used with this layout"
+        label(head, text, font="small_b").pack(side="left")
+        tools = ctk.CTkFrame(self, fg_color="transparent")
+        tools.pack(fill="x", padx=20, pady=(0, 8))
+        button(tools, "Load sample sheet (CSV)…", self.load_sheet, kind="secondary", height=32,
+               font="small_b").pack(side="left")
+        button(tools, "Tick all", lambda: self._tick(True), kind="ghost", height=32, font="small").pack(side="left", padx=(8, 0))
+        button(tools, "Untick all", lambda: self._tick(False), kind="ghost", height=32, font="small").pack(side="left")
+        self.sheet_note = label(tools, "Sample sheet: two columns, e.g.  barcode01,Flu_H3_01", font="tiny", color="muted")
+        self.sheet_note.pack(side="left", padx=(12, 0))
+
+        table = ctk.CTkScrollableFrame(self, fg_color=C["surface"], corner_radius=10, border_width=1,
+                                       border_color=C["border"])
+        table.pack(fill="both", expand=True, padx=20)
+        cols = [("Use", 50), ("Sample name", 200), ("Found in", 170), ("Files", 60), ("Size", 80), ("Note", 200)]
+        for c, (name, w) in enumerate(cols):
+            table.grid_columnconfigure(c, minsize=w, weight=1 if name in ("Sample name", "Note") else 0)
+            label(table, name, font="tiny_b", color="muted").grid(row=0, column=c, sticky="w", padx=6, pady=(6, 4))
+        self.rows = []
+        sel = opts.selection
+        for r, s_ in enumerate(samples, start=1):
+            orig = s_["name"]
+            use = tk.BooleanVar(value=not (orig in sel and sel[orig] is None))
+            name = tk.StringVar(value=sel.get(orig) or orig)
+            ctk.CTkCheckBox(table, text="", variable=use, width=24, fg_color=C["btn"], hover_color=C["btn_hover"],
+                            border_color=C["faint"], checkmark_color=C["btn_text"], corner_radius=4,
+                            border_width=2, checkbox_width=20, checkbox_height=20).grid(row=r, column=0, padx=6, pady=3)
+            ctk.CTkEntry(table, textvariable=name, height=30, font=FONTS["small"], fg_color=C["input"],
+                         border_color=C["border"], text_color=C["text"]).grid(row=r, column=1, sticky="ew", padx=6, pady=3)
+            label(table, s_["source"], font="mono_small", color="muted").grid(row=r, column=2, sticky="w", padx=6)
+            label(table, str(s_["files"]), font="mono_small").grid(row=r, column=3, sticky="e", padx=6)
+            label(table, reads_lib.human_size(s_["size"]), font="mono_small").grid(row=r, column=4, sticky="e", padx=6)
+            label(table, s_["note"], font="tiny", color="danger" if s_["note"] else "muted").grid(
+                row=r, column=5, sticky="w", padx=6)
+            self.rows.append((orig, use, name))
+
+        foot = ctk.CTkFrame(self, fg_color="transparent")
+        foot.pack(fill="x", padx=20, pady=14)
+        button(foot, "Use these samples", self.ok, kind="primary", width=170).pack(side="right")
+        button(foot, "Cancel", self.destroy, kind="ghost", width=90).pack(side="right", padx=(0, 8))
+        self._grab_id = self.after(150, self._grab)
+
+    def destroy(self):
+        try:
+            self.after_cancel(self._grab_id)
+        except Exception:
+            pass
+        super().destroy()
+
+    def _grab(self):
+        try:
+            self.grab_set()
+            self.focus_force()
+        except tk.TclError:
+            pass
+
+    def _tick(self, on):
+        for _, use, _ in self.rows:
+            use.set(on)
+
+    def load_sheet(self):
+        path = filedialog.askopenfilename(parent=self, filetypes=[("Sample sheet", "*.csv *.tsv *.txt"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            mapping = reads_lib.read_sample_sheet(path)
+        except Exception as e:
+            messagebox.showerror("Sample sheet", f"Cannot read the file:\n{e}", parent=self)
+            return
+        hits = 0
+        for orig, _, name in self.rows:
+            if orig in mapping:
+                name.set(mapping[orig])
+                hits += 1
+        self.sheet_note.configure(text=f"{hits} of {len(self.rows)} samples renamed from {os.path.basename(path)}",
+                                  text_color=C["ok"] if hits else C["danger"])
+
+    def ok(self):
+        sel = {}
+        for orig, use, name in self.rows:
+            new = name.get().strip()
+            if not use.get():
+                sel[orig] = None
+            elif new and new != orig:
+                sel[orig] = new
+        self.opts.selection = sel
+        self.opts.path_field.refresh_hint()
+        self.destroy()
 
 
 class NumberField(ctk.CTkFrame):
@@ -582,6 +872,88 @@ def strip_fastq_ext(name):
     return re.sub(r"\.(fastq|fq)(\.gz)?$", "", name, flags=re.IGNORECASE)
 
 
+def prepare_reads(task, p, folder, paired, allow_singles=False):
+    """Find each sample's FASTQ files with the chosen layout and join a sample's files when it has several.
+    Returns (items, singles, cleanup):
+      items   [(name, path)] or, when paired, [(name, (r1, r2))]
+      singles files that are not part of a complete sample (only filled when allow_singles)
+      cleanup joined files to delete after the run (when "Keep joined files" is off)"""
+    layout, sub = p.get("layout", "file"), p.get("subfolders", False)
+    samples, unused = reads_lib.discover(folder, layout, sub, paired, p.get("include_unclassified", False))
+    samples = reads_lib.apply_selection(samples, p.get("selection"))
+    names = {"file": "one file per sample", "folder": "one folder per sample", "name": "join by file name"}
+    if layout != "file" or sub or p.get("selection"):
+        task.log(f"Files per sample: {names.get(layout, layout)}{' · sub-folders included' if sub else ''}"
+                 f" · {len(samples)} samples")
+
+    items, singles = [], []
+    for s_ in samples:
+        if paired and (not s_["reads"].get("R1") or not s_["reads"].get("R2")):
+            if allow_singles:
+                singles += [f for v in s_["reads"].values() for f in v]
+            else:
+                task.log(f"{s_['name']}: R1 or R2 missing, skipped", "warning")
+            continue
+        items.append(s_)
+    for f in unused:
+        if allow_singles:
+            singles.append(f)
+        else:
+            task.log(f"Not used: {os.path.relpath(f, folder)} (cannot tell which sample or read it is)", "warning")
+
+    merged = os.path.join(p["out_dir"], "merged_fastq")
+    joined, lock = [], threading.Lock()
+    keys = ("R1", "R2") if paired else ("",)
+
+    def payload(s_):
+        try:
+            return _payload(s_)
+        except Exception as e:
+            task.log(f"{s_['name']}: could not join its files ({e})", "error")
+            task.item_done(s_["name"], 1)
+            return None
+
+    def _payload(s_):
+        parts = []
+        for key in keys:
+            files = s_["reads"][key]
+            if len(files) == 1:
+                parts.append(files[0])
+                continue
+            os.makedirs(merged, exist_ok=True)
+            dest = os.path.join(merged, f"{s_['name']}{'_' + key if key else ''}.fastq.gz")
+            reads_lib.join_files(files, dest)
+            task.log(f"{s_['name']}{' ' + key if key else ''} ← {len(files)} files joined "
+                     f"({reads_lib.human_size(os.path.getsize(dest))})", "success")
+            with lock:
+                joined.append(dest)
+            parts.append(dest)
+        return tuple(parts) if paired else parts[0]
+
+    need = [s_ for s_ in items if any(len(v) > 1 for v in s_["reads"].values())]
+    done = {}
+    if need:
+        task.log(f"Joining the files of {len(need)} sample(s) into {merged}")
+        results = for_each(task, [(s_["name"], s_) for s_ in need], payload, p.get("workers", 1), "Joining files: ")
+        done = {s_["name"]: r for s_, r in zip(need, results) if r is not None}
+    out = [(s_["name"], done[s_["name"]] if s_["name"] in done else payload(s_))
+           for s_ in items if s_ not in need or s_["name"] in done]
+    single_items = [(reads_lib.safe_name(reads_lib.strip_ext(os.path.basename(f))), f) for f in singles]
+    return out, single_items, ([] if p.get("keep_joined", True) else joined)
+
+
+def remove_joined(task, paths):
+    removed = 0
+    for f in paths:
+        try:
+            os.remove(f)
+            removed += 1
+        except OSError:
+            pass
+    if removed:
+        task.log(f"Removed {removed} joined file(s) (Keep joined files is off)")
+
+
 def describe_files(lister, kind):
     """สร้างฟังก์ชันสำหรับ PathField: บอกจำนวนไฟล์ที่พบในโฟลเดอร์"""
     def _describe(path):
@@ -801,6 +1173,8 @@ class MappingApp(ToolApp):
     STEP = "Step 2 · Read mapping"
     OUTPUT_LABEL = "Output folder"
     OUTPUT_HINT = "One SAM file per sample is saved here"
+    PAIRED = False
+    SIZE = (1100, 860)
 
     def build_form(self, parent):
         two_columns(parent)
@@ -808,14 +1182,16 @@ class MappingApp(ToolApp):
         c1.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
         self.ref = PathField(b1, "Reference FASTA", "file", FASTA_TYPES, describe=describe_reference)
         self.ref.pack(fill="x", pady=(0, 8))
-        self.fastq = PathField(b1, "FASTQ folder", "dir", describe=describe_files(list_fastq, "FASTQ"))
-        self.fastq.pack(fill="x", pady=(0, 8))
-        self.out = PathField(b1, self.OUTPUT_LABEL, "dir", hint=self.OUTPUT_HINT)
-        self.out.pack(fill="x")
-        self.output_field = self.out
+        self.fastq = PathField(b1, "FASTQ folder", "dir")
+        self.fastq.pack(fill="x", pady=(0, 6))
+        self.reads = ReadsOptions(b1, self.fastq, paired=self.PAIRED)
+        self.reads.pack(fill="x")
 
-        c2, b2 = section(parent, "Settings")
+        c2, b2 = section(parent, "Output and settings")
         c2.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        self.out = PathField(b2, self.OUTPUT_LABEL, "dir", hint=self.OUTPUT_HINT)
+        self.out.pack(fill="x", pady=(0, 8))
+        self.output_field = self.out
         self.threads = threads_field(b2)
         self.workers = workers_field(b2)
 
@@ -830,10 +1206,10 @@ class MappingApp(ToolApp):
         if not out:
             raise ValueError("Choose an output folder.")
         return {"ref": ref, "fastq_dir": fq, "out_dir": out, "threads": read_threads(self.threads),
-                "workers": read_workers(self.workers)}
+                "workers": read_workers(self.workers), **self.reads.get()}
 
 
 def launch(app_cls):
-    root = make_window(f"{app_cls.TITLE} {VERSION}", app_cls.SIZE)
+    root = make_window(f"{app_cls.TITLE} {VERSION}", app_cls.SIZE, getattr(app_cls, "MIN_SIZE", (860, 700)))
     app_cls(root)
     root.mainloop()

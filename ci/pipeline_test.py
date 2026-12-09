@@ -131,6 +131,105 @@ def identity(a, b):
     return sum(m.size for m in blocks) / max(len(b), 1)
 
 
+def read_fastq(path):
+    op = gzip.open if path.endswith(".gz") else open
+    with op(path, "rt") as fh:
+        lines = fh.read().splitlines()
+    return [lines[i:i + 4] for i in range(0, len(lines) - 3, 4)]
+
+
+def count_reads(path):
+    return len(read_fastq(path))
+
+
+def write_chunks(records, paths):
+    """Spread FASTQ records over several files (plain or .gz by name)."""
+    n = len(paths)
+    for k, p in enumerate(paths):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        op = gzip.open if p.endswith(".gz") else open
+        with op(p, "wt") as fh:
+            for rec in records[k::n]:
+                fh.write("\n".join(rec) + "\n")
+
+
+def check(label, ok, detail=""):
+    print(f"   {'PASS' if ok else 'FAIL'}  {label} {detail}", flush=True)
+    return ok
+
+
+def join_tests(ref, d, refp, o, align, T):
+    """The 'Files per sample' options with real tools."""
+    res = {}
+    # --- Nanopore run folder: fastq_pass/barcode01..02, several chunk files each (one plain .fastq)
+    run = o("ont_run/fastq_pass")
+    total = {}
+    for k, sample in ((1, "S1"), (2, "S2")):
+        recs = read_fastq(os.path.join(d["ont"], f"{sample}.fastq"))
+        bc = os.path.join(run, f"barcode0{k}")
+        write_chunks(recs, [os.path.join(bc, f"FAX00001_pass_barcode0{k}_ab12_{i}.fastq.gz") for i in range(3)]
+                     + [os.path.join(bc, f"FAX00001_pass_barcode0{k}_ab12_3.fastq")])
+        total[f"barcode0{k}"] = len(recs)
+    write_chunks(read_fastq(os.path.join(d["ont"], "S1.fastq"))[:20], [os.path.join(run, "unclassified", "u_0.fastq.gz")])
+    app = object.__new__(map_nanopore_gui.NanoporeMapApp)
+    p = {"ref": refp, "fastq_dir": run, "out_dir": o("sam_ont_join"), "threads": T, "workers": 2,
+         "layout": "folder", "selection": {"barcode01": "Flu_01"}, "keep_joined": True}
+    res["Join: Nanopore barcode folders"] = run_step("Join: Nanopore barcode folders", app.job, p, 2)
+    merged = o("sam_ont_join/merged_fastq")
+    res["Join: reads kept, renamed"] = check(
+        "Join: every read kept, sample renamed",
+        os.path.exists(o("sam_ont_join/Flu_01.sam")) and os.path.exists(o("sam_ont_join/barcode02.sam"))
+        and count_reads(os.path.join(merged, "Flu_01.fastq.gz")) == total["barcode01"]
+        and count_reads(os.path.join(merged, "barcode02.fastq.gz")) == total["barcode02"],
+        f"(expected {total['barcode01']} + {total['barcode02']} reads; unclassified left out)")
+    p2 = dict(p, out_dir=o("sam_ont_untick"), selection={"barcode02": None}, keep_joined=False)
+    res["Join: untick a sample"] = run_step("Join: untick a sample, joined files removed", app.job, p2, 1)
+    res["Join: cleanup"] = check("Join: joined files removed after the run",
+                                 not any(f.endswith(".fastq.gz") for f in os.listdir(o("sam_ont_untick/merged_fastq"))))
+
+    # --- Illumina: each sample over two lanes, each lane file in its own sub-folder (BaseSpace style)
+    lanes = o("pe_lanes")
+    for sample in ("S1", "S2"):
+        for r in ("1", "2"):
+            recs = read_fastq(os.path.join(d["pe"], f"{sample}_R{r}_001.fastq.gz"))
+            half = len(recs) // 2
+            for lane, part in (("L001", recs[:half]), ("L002", recs[half:])):
+                write_chunks(part, [os.path.join(lanes, f"{sample}_{lane}-ds.x{lane[-1]}",
+                                                 f"{sample}_S1_{lane}_R{r}_001.fastq.gz")])
+    app = object.__new__(map_illumina_pair.IlluminaPairedApp)
+    p = {"ref": refp, "fastq_dir": lanes, "out_dir": o("sam_lanes"), "threads": T, "workers": 2,
+         "layout": "name", "subfolders": True, "keep_joined": True}
+    res["Join: Illumina lanes in sub-folders"] = run_step("Join: Illumina lanes in sub-folders", app.job, p, 2)
+    r1 = read_fastq(o("sam_lanes/merged_fastq/S1_R1.fastq.gz"))
+    r2 = read_fastq(o("sam_lanes/merged_fastq/S1_R2.fastq.gz"))
+    res["Join: pairs in step"] = check("Join: R1 and R2 stay in step after joining lanes",
+                                       len(r1) == len(r2) == 1500
+                                       and all(a[0].split("/")[0] == b[0].split("/")[0] for a, b in zip(r1, r2)))
+    res["Consensus from joined lanes"] = run_step("Consensus from joined lanes", align.job,
+        {"q": 20, "t": 0.0, "m": 10, "threads": T, "workers": 2, "mode": "both",
+         "in_dir": o("sam_lanes"), "out_dir": o("cons_lanes")}, 2)
+
+    # --- QC on a Nanopore run folder, and fastp trimming Illumina pairs together
+    res["QC: Nanopore barcode folders"] = run_step("QC: Nanopore barcode folders",
+        object.__new__(qc.QCApp).job,
+        {"input_dir": run, "out_dir": o("qc_join"), "threads": T, "workers": 2, "mode": "qc",
+         "platform": "nanopore", "layout": "folder"}, 2)
+    res["Trim: Illumina pairs"] = run_step("Trim: Illumina R1/R2 trimmed together (fastp paired)",
+        object.__new__(qc.QCApp).job,
+        {"input_dir": d["pe"], "out_dir": o("trim_pe"), "threads": T, "workers": 2, "mode": "trim",
+         "platform": "illumina"}, 2)
+    tdir = next(os.path.join(o("trim_pe"), x) for x in os.listdir(o("trim_pe")))
+    n1 = count_reads(os.path.join(tdir, "trimmed_S1_R1_001.fastq.gz"))
+    n2 = count_reads(os.path.join(tdir, "trimmed_S1_R2_001.fastq.gz"))
+    res["Trim: read counts"] = check("Trim: trimmed R1 and R2 have the same number of reads",
+                                     n1 == n2 and n1 >= 0.95 * 1500, f"(R1 {n1}, R2 {n2}, input 1500 pairs)")
+    return res
+
+
+def run_step(label, fn, params, expect):
+    return run(label, fn, params, expect)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     ref, d = make_data()
@@ -168,8 +267,10 @@ def main():
     results["Consensus only (ONT)"] = run("Consensus only (ONT)", align.job,
         dict(cons, mode="consensus", in_dir=o("bam_ont"), out_dir=o("cons_ont")), 2)
 
+    results.update(join_tests(ref, d, refp, o, align, T))
+
     print("\n== Consensus accuracy", flush=True)
-    for folder in ("cons_se", "cons_pe", "cons_ont"):
+    for folder in ("cons_se", "cons_pe", "cons_ont", "cons_lanes"):
         for f in sorted(os.listdir(o(folder))):
             if f.endswith(".fasta"):
                 seq = "".join(l.strip() for l in open(os.path.join(o(folder), f)) if not l.startswith(">"))
