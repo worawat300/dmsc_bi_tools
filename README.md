@@ -26,11 +26,11 @@ No command line needed: choose folders, press **Run**, and follow the progress i
 Download the installer for your computer. Each installer contains Python and every tool listed above:
 no conda, no internet connection and no administrator password are needed during installation.
 
-| Computer | File (version 1.2) | How |
+| Computer | File (version 1.3) | How |
 |---|---|---|
-| **Windows 10 (21H2+) / 11** | [⬇ DMScTools-1.2-Windows-x64-Setup.exe](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.2/DMScTools-1.2-Windows-x64-Setup.exe) (616 MB) | Double-click. Needs WSL turned on (see below). |
-| **macOS (Intel and Apple Silicon)** | [⬇ DMScTools-1.2-MacOSX-x86_64.pkg](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.2/DMScTools-1.2-MacOSX-x86_64.pkg) (414 MB) | Double-click, choose *Install for me only*. On M1–M4 Macs it runs through Rosetta 2, which macOS offers to install. |
-| **Linux / WSL** | [⬇ DMScTools-1.2-Linux-x86_64.sh](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.2/DMScTools-1.2-Linux-x86_64.sh) (489 MB) | `bash DMScTools-1.2-Linux-x86_64.sh` |
+| **Windows 10 (21H2+) / 11** | [⬇ DMScTools-1.3-Windows-x64-Setup.exe](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.3/DMScTools-1.3-Windows-x64-Setup.exe) (616 MB) | Double-click. Needs WSL turned on (see below). |
+| **macOS (Intel and Apple Silicon)** | [⬇ DMScTools-1.3-MacOSX-x86_64.pkg](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.3/DMScTools-1.3-MacOSX-x86_64.pkg) (414 MB) | Double-click, choose *Install for me only*. On M1–M4 Macs it runs through Rosetta 2, which macOS offers to install. |
+| **Linux / WSL** | [⬇ DMScTools-1.3-Linux-x86_64.sh](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.3/DMScTools-1.3-Linux-x86_64.sh) (489 MB) | `bash DMScTools-1.3-Linux-x86_64.sh` |
 
 Click a file name to download it. Release notes and older versions: [all releases](https://github.com/worawat300/dmsc_bi_tools/releases).
 To update, install the new version over the old one.
@@ -64,6 +64,7 @@ you can keep several tools open at once.
 | **Aa 115%** (top right) | Text size for every window: Normal 100%, **Large 115% (default)**, Larger 125%, Largest 150%. The choice is remembered. In any window, **Ctrl +** / **Ctrl −** change it and **Ctrl 0** goes back to the default (⌘ on a Mac). If a screen is too small for the chosen size, the window uses the largest size that fits. |
 | **Dark** switch | Light or dark colours. Tools opened afterwards use the same. |
 | **Environment** (bottom) | A green dot means the program was found; red means it is missing. |
+| **About** (top right, or **F1**) | Program version, developer, the versions of the bundled programs, and *Copy version info* to paste into a problem report. Every tool window has it too. |
 
 ### 2.2 What every tool window has
 

@@ -36,7 +36,7 @@ except ImportError:
     sys.exit(1)
 
 AUTHOR = "Developed by Dr. Worawat Dangsagul"
-VERSION = "v1.2"
+VERSION = "v1.3"
 
 import dmsc_reads as reads_lib  # noqa: E402  (file discovery and joining; plain module)
 

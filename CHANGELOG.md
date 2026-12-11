@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3
+
+### ใหม่
+- **โลโก้ DMSc-BI**: แสดงที่หัว Launcher และหน้าต่าง About และเป็นไอคอนโปรแกรมทุกหน้าต่าง (แถบชื่อ, taskbar, Dock) รวมถึงไอคอนของตัวติดตั้งและ shortcut บน Windows, macOS และ Linux
+- **หน้าต่าง About** (ปุ่ม About มุมขวาบนของทุกหน้าต่าง หรือกด F1): ชื่อและเวอร์ชันโปรแกรม ผู้พัฒนา รุ่นของโปรแกรมที่รวมไว้ (FastQC, fastp, NanoStat, NanoPlot, Porechop, minimap2, samtools, iVar, Python, CustomTkinter) ลิงก์คู่มือ และปุ่ม Copy version info สำหรับแนบเวลาแจ้งปัญหา
+
+### ปรับปรุง
+- เลขเวอร์ชันย้ายจากหัวหน้าต่างและแถบชื่อหน้าต่างไปอยู่ในหน้าต่าง About
+
 ## v1.2
 
 ### ใหม่

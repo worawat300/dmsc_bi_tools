@@ -28,11 +28,11 @@
 ดาวน์โหลดตัวติดตั้งให้ตรงกับเครื่อง ตัวติดตั้งมี Python และโปรแกรมทั้งหมดในตารางข้างบนครบในไฟล์เดียว
 ไม่ต้องติดตั้ง conda ไม่ต้องใช้อินเทอร์เน็ตตอนติดตั้ง และไม่ต้องใช้รหัสผ่านผู้ดูแลระบบ
 
-| เครื่อง | ไฟล์ (เวอร์ชัน 1.2) | วิธีติดตั้ง |
+| เครื่อง | ไฟล์ (เวอร์ชัน 1.3) | วิธีติดตั้ง |
 |---|---|---|
-| **Windows 10 (21H2 ขึ้นไป) / 11** | [⬇ DMScTools-1.2-Windows-x64-Setup.exe](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.2/DMScTools-1.2-Windows-x64-Setup.exe) (616 MB) | ดับเบิลคลิก ต้องเปิด WSL ไว้ก่อน (ดูด้านล่าง) |
-| **macOS (Intel และ Apple Silicon)** | [⬇ DMScTools-1.2-MacOSX-x86_64.pkg](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.2/DMScTools-1.2-MacOSX-x86_64.pkg) (414 MB) | ดับเบิลคลิก เลือก *Install for me only* Mac ชิป M1–M4 ทำงานผ่าน Rosetta 2 ซึ่ง macOS จะเสนอให้ติดตั้งเอง |
-| **Linux / WSL** | [⬇ DMScTools-1.2-Linux-x86_64.sh](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.2/DMScTools-1.2-Linux-x86_64.sh) (489 MB) | `bash DMScTools-1.2-Linux-x86_64.sh` |
+| **Windows 10 (21H2 ขึ้นไป) / 11** | [⬇ DMScTools-1.3-Windows-x64-Setup.exe](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.3/DMScTools-1.3-Windows-x64-Setup.exe) (616 MB) | ดับเบิลคลิก ต้องเปิด WSL ไว้ก่อน (ดูด้านล่าง) |
+| **macOS (Intel และ Apple Silicon)** | [⬇ DMScTools-1.3-MacOSX-x86_64.pkg](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.3/DMScTools-1.3-MacOSX-x86_64.pkg) (414 MB) | ดับเบิลคลิก เลือก *Install for me only* Mac ชิป M1–M4 ทำงานผ่าน Rosetta 2 ซึ่ง macOS จะเสนอให้ติดตั้งเอง |
+| **Linux / WSL** | [⬇ DMScTools-1.3-Linux-x86_64.sh](https://github.com/worawat300/dmsc_bi_tools/releases/download/v1.3/DMScTools-1.3-Linux-x86_64.sh) (489 MB) | `bash DMScTools-1.3-Linux-x86_64.sh` |
 
 คลิกที่ชื่อไฟล์เพื่อดาวน์โหลด ดูรายละเอียดแต่ละเวอร์ชันและเวอร์ชันเก่าได้ที่ [หน้า Releases](https://github.com/worawat300/dmsc_bi_tools/releases)
 การอัปเดต: ติดตั้งเวอร์ชันใหม่ทับเวอร์ชันเดิมได้เลย
@@ -68,6 +68,7 @@ wsl --install --no-distribution
 | **Aa 115%** (มุมขวาบน) | ขนาดตัวอักษรของทุกหน้าต่าง: Normal 100%, **Large 115% (ค่าเริ่มต้น)**, Larger 125%, Largest 150% โปรแกรมจำค่าไว้ใช้ครั้งต่อไป ในทุกหน้าต่างกด **Ctrl +** / **Ctrl −** เพื่อปรับ และ **Ctrl 0** เพื่อกลับค่าเริ่มต้น (บน Mac ใช้ ⌘) ถ้าจอเล็กเกินขนาดที่เลือก หน้าต่างจะใช้ขนาดใหญ่ที่สุดที่พอดีจอ |
 | สวิตช์ **Dark** | สลับโหมดสว่าง/มืด เครื่องมือที่เปิดหลังจากนั้นใช้โหมดเดียวกัน |
 | **Environment** (ด้านล่าง) | จุดสีเขียว = พบโปรแกรม, สีแดง = ไม่พบ |
+| **About** (มุมขวาบน หรือกด **F1**) | เวอร์ชันโปรแกรม ผู้พัฒนา รุ่นของโปรแกรมที่รวมไว้ และปุ่ม *Copy version info* สำหรับแนบเวลาแจ้งปัญหา มีในทุกหน้าต่างเครื่องมือด้วย |
 
 ### 2.2 ส่วนที่มีในทุกหน้าต่างเครื่องมือ
 
