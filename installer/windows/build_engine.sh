@@ -22,6 +22,7 @@ docker run --name "$NAME" -v "$ROOT:/src:ro" ubuntu:24.04 bash -euo pipefail -c 
   mkdir -p /opt/dmsc/share/dmsc_bi_tools/tools /opt/dmsc/share/dmsc_bi_tools/icons
   cp /src/main_launcher.py /opt/dmsc/share/dmsc_bi_tools/
   cp /src/tools/*.py /opt/dmsc/share/dmsc_bi_tools/tools/
+  mkdir -p /opt/dmsc/share/dmsc_bi_tools/tools/assets && cp /src/tools/assets/*.png /opt/dmsc/share/dmsc_bi_tools/tools/assets/
   cp /src/installer/icons/* /opt/dmsc/share/dmsc_bi_tools/icons/
 
   # fonts used by the design (SIL Open Font License); the program still works without them

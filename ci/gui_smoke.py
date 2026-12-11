@@ -57,6 +57,7 @@ def check(name, build):
 
 def about(root):
     """About: opens once (a second request raises the same window), shows the version, closes."""
+    assert dc.logo_label(root, 52) is not None, "logo files missing (tools/assets)"
     a = dc.AboutDialog(root)
     pump(root, 5)
     assert dc.AboutDialog(root) is a, "About opened twice"

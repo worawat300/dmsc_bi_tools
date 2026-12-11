@@ -44,7 +44,7 @@ class MainLauncher:
 
         Header(root, "DMSc Bioinformatics Tools",
                "Quality control, read mapping and consensus building for Illumina and Nanopore data",
-               badge_text="BI", right=self._header_controls).pack(fill="x")
+               badge_text="BI", logo=True, right=self._header_controls).pack(fill="x")
 
         # แถบสถานะด้านล่าง
         status = ctk.CTkFrame(root, fg_color=C["surface"], corner_radius=0)

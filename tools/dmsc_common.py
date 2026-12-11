@@ -217,6 +217,7 @@ def make_window(title, size=(1040, 800), minsize=(860, 640)):
     scale = text_scale()
     set_text_scale(scale, save=False)
     root = ctk.CTk(fg_color=C["bg"])
+    set_window_icon(root)
     root.title(title)
     sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
     fit = min((sh - 110) / minsize[1], (sw - 60) / minsize[0])
@@ -332,6 +333,44 @@ def section(parent, title):
 
 
 # ============================================================
+# Logo and window icon (PNG files in tools/assets; Tk reads PNG itself, no Pillow needed)
+# ============================================================
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+_images = []        # keep PhotoImage objects alive
+
+
+def logo_label(parent, size):
+    """The DMSc-BI logo at `size` points (scaled with the text size); None if the files are missing."""
+    import warnings
+    want = round(size * current_text_scale())
+    try:
+        files = {int(f[5:-4]): f for f in os.listdir(ASSETS) if f.startswith("logo-") and f.endswith(".png")}
+    except OSError:
+        return None
+    if not files:
+        return None
+    px = min(files, key=lambda p: (abs(p - want), -p))
+    try:
+        img = tk.PhotoImage(master=parent, file=os.path.join(ASSETS, files[px]))
+    except tk.TclError:
+        return None
+    _images.append(img)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")      # a plain PhotoImage is fine here; CTkImage would need Pillow
+        return ctk.CTkLabel(parent, text="", image=img, width=px, height=px, fg_color="transparent")
+
+
+def set_window_icon(root):
+    """Program icon in the title bar / taskbar / Dock, for this window and every window opened after it."""
+    try:
+        imgs = [tk.PhotoImage(master=root, file=os.path.join(ASSETS, f"icon-{p}.png")) for p in (256, 48)]
+        root.iconphoto(True, *imgs)
+        _images.extend(imgs)
+    except (tk.TclError, OSError):
+        pass
+
+
+# ============================================================
 # About: version, developer, bundled software
 # ============================================================
 APP_NAME = "DMSc Bioinformatics Tools"
@@ -422,7 +461,7 @@ class AboutDialog(ctk.CTkToplevel):
         top.pack(fill="x")
         inner = ctk.CTkFrame(top, fg_color="transparent")
         inner.pack(fill="x", padx=26, pady=(22, 18))
-        badge(inner, "BI", size=52, font="small_b").pack(side="left", padx=(0, 16))
+        (logo_label(inner, 64) or badge(inner, "BI", size=52, font="small_b")).pack(side="left", padx=(0, 16))
         text = ctk.CTkFrame(inner, fg_color="transparent")
         text.pack(side="left", fill="x", expand=True)
         label(text, APP_NAME, font="h2").pack(fill="x")
@@ -495,13 +534,16 @@ class AboutDialog(ctk.CTkToplevel):
 class Header(ctk.CTkFrame):
     """แถบหัวหน้าต่าง: ไอคอนตัวย่อ, ขั้นตอน, ชื่อ, คำอธิบาย และปุ่ม About (เลขเวอร์ชันอยู่ในหน้า About)"""
 
-    def __init__(self, parent, title, description="", step="", badge_text="", right=None):
+    def __init__(self, parent, title, description="", step="", badge_text="", right=None, logo=False):
         super().__init__(parent, fg_color=C["surface"], corner_radius=0)
         inner = ctk.CTkFrame(self, fg_color="transparent")
         inner.pack(fill="x", padx=28, pady=(18, 16))
         inner.grid_columnconfigure(1, weight=1)
-        if badge_text:
-            badge(inner, badge_text, size=44).grid(row=0, column=0, rowspan=3, sticky="w", padx=(0, 14))
+        mark = logo_label(inner, 60) if logo else None
+        if mark is None and badge_text:
+            mark = badge(inner, badge_text, size=44)
+        if mark is not None:
+            mark.grid(row=0, column=0, rowspan=3, sticky="w", padx=(0, 14))
         r = 0
         if step:
             label(inner, step.upper(), font="tiny_b", color="muted").grid(row=r, column=1, sticky="w")

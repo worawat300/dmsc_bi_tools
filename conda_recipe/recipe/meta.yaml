@@ -35,6 +35,7 @@ test:
   commands:
     - test -f "$PREFIX/share/dmsc_bi_tools/main_launcher.py"
     - test -f "$PREFIX/share/dmsc_bi_tools/tools/dmsc_common.py"
+    - test -f "$PREFIX/share/dmsc_bi_tools/tools/assets/icon-256.png"
     - python -m py_compile "$PREFIX/share/dmsc_bi_tools/main_launcher.py"
     - for f in "$PREFIX"/share/dmsc_bi_tools/tools/*.py; do python -m py_compile "$f"; done
     - python -c "import tkinter, customtkinter"

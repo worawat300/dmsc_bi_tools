@@ -25,7 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 APP_FILES = ["main_launcher.py"] + sorted(
-    os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT, "tools", "*.py")))
+    os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT, "tools", "*.py"))
+    + glob.glob(os.path.join(ROOT, "tools", "assets", "*.png")))
 ICONS = ["dmsc.icns", "dmsc.ico", "dmsc-256.png", "dmsc-128.png", "dmsc-48.png"]
 
 # ฟอนต์ตามแบบหน้าจอ (SIL Open Font License) ไม่มีก็ยังใช้งานได้

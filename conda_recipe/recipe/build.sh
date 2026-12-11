@@ -6,6 +6,7 @@ DEST="$PREFIX/share/dmsc_bi_tools"
 mkdir -p "$DEST/tools" "$PREFIX/bin"
 cp "$SRC_DIR/main_launcher.py" "$DEST/"
 cp "$SRC_DIR"/tools/*.py "$DEST/tools/"
+mkdir -p "$DEST/tools/assets" && cp "$SRC_DIR"/tools/assets/*.png "$DEST/tools/assets/"
 # แก้ปลายบรรทัด CRLF เผื่อไฟล์ถูกแก้บน Windows
 sed -i.bak 's/\r$//' "$DEST"/*.py "$DEST"/tools/*.py && rm -f "$DEST"/*.bak "$DEST"/tools/*.bak
 
