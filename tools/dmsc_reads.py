@@ -5,7 +5,7 @@ Finds the FASTQ files of each sample and, when a sample has several files, joins
 before the tool runs. Used by NGS QC & Trimming and the three mapping tools (no window of its own).
 
 Layouts ("Files per sample"):
-  file    one FASTQ file (or one R1/R2 pair) per sample: the behaviour of v1.1
+  file    one FASTQ file (or one R1/R2 pair) per sample (the default)
   folder  each sub-folder is one sample, e.g. MinKNOW fastq_pass/barcode01/*.fastq.gz
   name    files that differ only in lane (L001-L004) or chunk number belong to one sample
 Option "look inside sub-folders" makes the file and name layouts search sub-folders too.

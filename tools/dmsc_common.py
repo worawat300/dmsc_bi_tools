@@ -331,8 +331,169 @@ def section(parent, title):
     return c, body
 
 
+# ============================================================
+# About: version, developer, bundled software
+# ============================================================
+APP_NAME = "DMSc Bioinformatics Tools"
+APP_URL = "https://github.com/worawat300/dmsc_bi_tools"
+DEVELOPER = "Dr. Worawat Dangsagul, Ph.D."
+ORGANISATION = "National Institute of Health, Department of Medical Sciences, Thailand"
+CONTACT = "worawat.d@dmsc.mail.go.th"
+ABOUT_SOFTWARE = [("FastQC", "fastqc"), ("fastp", "fastp"), ("NanoStat", "nanostat"), ("NanoPlot", "nanoplot"),
+                  ("Porechop", "porechop"), ("minimap2", "minimap2"), ("samtools", "samtools"), ("iVar", "ivar"),
+                  ("Python", "python"), ("CustomTkinter", "customtkinter")]
+
+
+def version_number():
+    return VERSION.lstrip("v")
+
+
+def software_versions():
+    """Versions of the bundled programs, read from the conda environment (fast, no programs started)."""
+    found = {}
+    meta = os.path.join(sys.prefix, "conda-meta")
+    try:
+        for f in os.listdir(meta):
+            if f.endswith(".json"):
+                name, ver = f[:-5].rsplit("-", 2)[:2]
+                found[name.lower()] = ver
+    except (OSError, ValueError):
+        pass
+    found.setdefault("python", ".".join(map(str, sys.version_info[:3])))
+    if "customtkinter" not in found:
+        found["customtkinter"] = getattr(ctk, "__version__", "")
+    return [(label_, found.get(pkg, "")) for label_, pkg in ABOUT_SOFTWARE]
+
+
+def platform_text():
+    if sys.platform == "darwin":
+        import platform
+        return f"macOS {platform.mac_ver()[0]} ({platform.machine()})".replace(" ()", "")
+    if sys.platform.startswith("win"):
+        return "Windows"
+    return "Linux (WSL on Windows)" if _is_wsl() else "Linux"
+
+
+def open_url(url):
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", url], **quiet)
+        elif _is_wsl():
+            subprocess.Popen(["cmd.exe", "/c", "start", "", url], **quiet)
+        elif sys.platform.startswith("win"):
+            os.startfile(url)  # type: ignore[attr-defined]
+        elif shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", url], **quiet)
+        else:
+            import webbrowser
+            webbrowser.open(url)
+    except Exception as e:
+        messagebox.showerror("Cannot open link", f"{e}\n\n{url}")
+
+
+class AboutDialog(ctk.CTkToplevel):
+    """Program name and version, developer, and the versions of the bundled programs."""
+
+    _open = None
+
+    def __new__(cls, master):
+        if cls._open is not None:
+            try:
+                if cls._open.winfo_exists():
+                    cls._open.lift()
+                    cls._open.focus_force()
+                    return cls._open
+            except tk.TclError:
+                pass
+        return super().__new__(cls)
+
+    def __init__(self, master):
+        if getattr(self, "_built", False):
+            return
+        self._built = True
+        super().__init__(master, fg_color=C["bg"])
+        AboutDialog._open = self
+        self.title(f"About {APP_NAME}")
+        self.resizable(False, False)
+        self.transient(master)
+
+        top = ctk.CTkFrame(self, fg_color=C["surface"], corner_radius=0)
+        top.pack(fill="x")
+        inner = ctk.CTkFrame(top, fg_color="transparent")
+        inner.pack(fill="x", padx=26, pady=(22, 18))
+        badge(inner, "BI", size=52, font="small_b").pack(side="left", padx=(0, 16))
+        text = ctk.CTkFrame(inner, fg_color="transparent")
+        text.pack(side="left", fill="x", expand=True)
+        label(text, APP_NAME, font="h2").pack(fill="x")
+        row = ctk.CTkFrame(text, fg_color="transparent")
+        row.pack(fill="x", pady=(6, 0))
+        pill(row, f"Version {version_number()}").pack(side="left")
+        label(row, "   DMSc-BI", font="small", color="muted").pack(side="left")
+        hline(top).pack(fill="x", side="bottom")
+
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.pack(fill="both", expand=True, padx=26, pady=(16, 6))
+        label(body, "Point-and-click tools for viral and bacterial NGS data from Illumina and Oxford Nanopore: "
+                    "quality control, read mapping and consensus sequences.",
+              font="small", color="muted", wraplength=440).pack(fill="x")
+
+        label(body, "DEVELOPER", font="tiny_b", color="muted").pack(fill="x", pady=(16, 2))
+        label(body, DEVELOPER, font="body_b").pack(fill="x")
+        label(body, ORGANISATION, font="small", color="muted", wraplength=440).pack(fill="x")
+        label(body, CONTACT, font="small", color="muted").pack(fill="x")
+
+        label(body, "INCLUDED SOFTWARE", font="tiny_b", color="muted").pack(fill="x", pady=(16, 4))
+        grid = ctk.CTkFrame(body, fg_color=C["surface"], corner_radius=10, border_width=1, border_color=C["border"])
+        grid.pack(fill="x")
+        self.versions = software_versions()
+        half = (len(self.versions) + 1) // 2
+        for i, (name, ver) in enumerate(self.versions):
+            r, c = i % half, (i // half) * 2
+            label(grid, name, font="small").grid(row=r, column=c, sticky="w", padx=(14, 8), pady=3)
+            label(grid, ver or "–", font="mono_small", color="muted").grid(row=r, column=c + 1, sticky="w", padx=(0, 18), pady=3)
+        grid.grid_columnconfigure((1, 3), weight=1)
+        label(body, f"Running on {platform_text()}", font="tiny", color="muted").pack(fill="x", pady=(8, 0))
+
+        foot = ctk.CTkFrame(self, fg_color="transparent")
+        foot.pack(fill="x", padx=26, pady=(12, 20))
+        button(foot, "Close", self.destroy, kind="primary", height=36, width=90, font="small_b").pack(side="right")
+        self.copy_btn = button(foot, "Copy version info", self.copy_info, kind="secondary", height=36, font="small_b")
+        self.copy_btn.pack(side="right", padx=(0, 8))
+        button(foot, "Website and user guide", lambda: open_url(APP_URL), kind="ghost", height=36,
+               font="small_b").pack(side="left")
+        self.bind("<Escape>", lambda e: self.destroy())
+        self._grab_id = self.after(150, self._grab)
+
+    def info_text(self):
+        lines = [f"{APP_NAME} {version_number()}", f"Platform: {platform_text()}"]
+        lines += [f"{n} {v}" for n, v in self.versions if v]
+        return "\n".join(lines)
+
+    def copy_info(self):
+        self.clipboard_clear()
+        self.clipboard_append(self.info_text())
+        self.copy_btn.configure(text="Copied")
+        self.after(1500, lambda: self.winfo_exists() and self.copy_btn.configure(text="Copy version info"))
+
+    def _grab(self):
+        try:
+            self.grab_set()
+            self.focus_force()
+        except tk.TclError:
+            pass
+
+    def destroy(self):
+        try:
+            self.after_cancel(self._grab_id)
+        except Exception:
+            pass
+        AboutDialog._open = None
+        super().destroy()
+
+
 class Header(ctk.CTkFrame):
-    """แถบหัวหน้าต่าง: ไอคอนตัวย่อ, ขั้นตอน, ชื่อ, คำอธิบาย และเลขเวอร์ชัน"""
+    """แถบหัวหน้าต่าง: ไอคอนตัวย่อ, ขั้นตอน, ชื่อ, คำอธิบาย และปุ่ม About (เลขเวอร์ชันอยู่ในหน้า About)"""
 
     def __init__(self, parent, title, description="", step="", badge_text="", right=None):
         super().__init__(parent, fg_color=C["surface"], corner_radius=0)
@@ -353,7 +514,9 @@ class Header(ctk.CTkFrame):
         side.grid(row=0, column=2, rowspan=3, sticky="e")
         if right:
             right(side)
-        pill(side, VERSION).pack(side="right")
+        button(side, "About", lambda: AboutDialog(self.winfo_toplevel()), kind="secondary",
+               height=36, width=84, font="small_b").pack(side="right")
+        self.winfo_toplevel().bind("<F1>", lambda e: AboutDialog(self.winfo_toplevel()), add="+")
         hline(self).pack(fill="x", side="bottom")
 
 
@@ -471,7 +634,7 @@ class ReadsOptions(ctk.CTkFrame):
             samples = reads_lib.apply_selection(samples, self.selection)
         return reads_lib.summary(samples, unused, self.is_paired())
 
-    HELP = {"file": "Each FASTQ file, or R1/R2 pair, is one sample (as in v1.1).",
+    HELP = {"file": "Each FASTQ file, or R1/R2 pair, is one sample.",
             "folder": "Each sub-folder is one sample, e.g. MinKNOW fastq_pass/barcode01/; its files are joined.",
             "name": "Files that differ only in lane (L001–L004) are joined into one sample."}
 
@@ -981,7 +1144,7 @@ class ToolApp:
         self.root = root
         self.task = None
         self.output_field = None
-        root.title(f"{self.TITLE} {VERSION}")
+        root.title(self.TITLE)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
         Header(root, self.TITLE, self.DESCRIPTION, self.STEP, self.BADGE).pack(fill="x")
@@ -1207,6 +1370,6 @@ class MappingApp(ToolApp):
 
 
 def launch(app_cls):
-    root = make_window(f"{app_cls.TITLE} {VERSION}", app_cls.SIZE, getattr(app_cls, "MIN_SIZE", (860, 700)))
+    root = make_window(app_cls.TITLE, app_cls.SIZE, getattr(app_cls, "MIN_SIZE", (860, 700)))
     app_cls(root)
     root.mainloop()

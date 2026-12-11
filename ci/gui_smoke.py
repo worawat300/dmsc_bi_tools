@@ -55,6 +55,16 @@ def check(name, build):
         return False
 
 
+def about(root):
+    """About: opens once (a second request raises the same window), shows the version, closes."""
+    a = dc.AboutDialog(root)
+    pump(root, 5)
+    assert dc.AboutDialog(root) is a, "About opened twice"
+    assert dc.version_number() in a.info_text(), "version missing from About"
+    a.destroy()
+    pump(root, 3)
+
+
 def launcher(mode):
     def build():
         dc.set_theme(mode)
@@ -68,6 +78,7 @@ def launcher(mode):
             app._set_size(scale)
             pump(root, 3)
         app._set_size(dc.DEFAULT_TEXT_SCALE)
+        about(root)
         return root
     return build
 
@@ -98,6 +109,8 @@ def tool(module, cls, actions=()):
             dlg.ok()
             assert reads.selection.get(dlg.rows[0][0]) == "Renamed_01", "rename not kept"
             pump(root, 3)
+        about(root)
+        assert dc.VERSION not in root.title(), "version should be shown only in About"
         try:
             app.get_params()       # empty form: must raise ValueError, never crash
         except ValueError:
